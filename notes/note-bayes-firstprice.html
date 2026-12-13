@@ -1,0 +1,263 @@
+<!--note-page
+{"pageTitle": "贝叶斯博弈与一价拍卖：不知道别人的牌怎么出价 · 学习笔记", "pageDescription": "第五集的一价拍卖缺了信息：报价取决于别人报价，别人报价又取决于他们的估值。把估值藏进类型、把信念写成分布，半价均衡就能推出来；n 人时折价是 (n−1)/n，相关估值时会变成 2/3。显示原理把复杂机制改写成直接显示机制，贝叶斯版迈尔森引理再给出期望付款；最后收入等价说明：独立估值下，一价与二价的期望收入相同。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">计算经济学 · 第 8 集</p>
+    <h1>贝叶斯博弈与一价拍卖：不知道别人的牌怎么出价</h1>
+
+    <blockquote>
+      第五集卡在一价拍卖：没有占优策略，均衡又依赖彼此的估值。这一集补上缺失的模型——<strong>贝叶斯博弈</strong>。每个人只知道自己的估值，对别人只有一个信念；出价策略从“报一个数”升级成“按我的估值报一个数”。两人对称时，<strong>半价是均衡</strong>；n 人时折价变成 $(n-1)/n$；相关估值时变成 $2/3$。最后用显示原理与贝叶斯版迈尔森引理，把一价拍卖改写成直接机制，并得到收入等价。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/bayes-poster.jpg">
+        <source src="media/bayes-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/bayes-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/bayes-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 6 分 10 秒 · 有口播和字幕：从一价拍卖的信息缺口，到贝叶斯博弈、半价均衡、显示原理、收入等价</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>第五集卡在一价拍卖：没有占优策略，均衡又怪又依赖彼此估值。当时说，答案在不完全信息。</p>
+        <p>这一集补上模型：每个人只知道自己的估值，对别人只有一个信念。问的是：这种局面怎么出价，均衡长什么样。</p>
+        <p>先回顾痛点。一价拍卖里，我该报多少，取决于别人报多少；别人报多少，又取决于他们的估值。</p>
+        <p>演示里四位报价人：如果不知道外面还有八百三，最优反应就全错了。</p>
+        <p>信息缺口不是细节，是模型本身缺了一块。</p>
+        <p>补法很直接：把估值藏起来。两人各自知道自己值多少，但相信对方的估值在零到一上均匀分布。</p>
+        <p>这就是贝叶斯博弈：我看到的不是你的牌，而是你牌面的分布。</p>
+        <p>出价策略也从报一个数，升级成按我的估值报一个数：估值高就报高，具体高多少待定。</p>
+        <p>先猜一个最简单的策略：按估值的固定比例报，比例记作折价系数。两个人用同一个系数。</p>
+        <p>我报一个价，赢面是这个价除以系数上限；期望收益等于赢面乘估值减报价。</p>
+        <p>赢面乘差价是一个开口向下的二次函数：求导，最优报价是估值的一半；系数取二分之一时正好自洽。半价报，是均衡。</p>
+        <p>把模型写全：玩家、行动空间、类型空间、收益函数，再加一个所有人共同知道的类型分布。</p>
+        <p>策略是从类型到行动的函数；看到自己的类型后，用贝叶斯法则更新对别人的信念。</p>
+        <p>估值独立时，看到自己的数不改变对别人的判断：先验等于后验。</p>
+        <p>均衡的定义随之升级：对每个可能的类型，我按策略出价，在别人类型按信念抽样的期望上，都不如改出别的价。</p>
+        <p>名字叫贝叶斯纳什均衡：把看别人怎么选，换成按信念求期望。</p>
+        <p>扩展到多个人：别人都按同一折价系数报，我赢的概率是报价比例的玩家数减一次方。</p>
+        <p>目标函数变成赢面乘差价，求导得到最优折价是人数减一，除以人数。</p>
+        <p>人越多，折价越轻，报价越接近估值：竞争把水分挤掉。</p>
+        <p>估值不独立时，信念会随自己的牌更新。设一个公共参数，两人的估值都在它附近抽样。</p>
+        <p>我估值很高，就能推断对方也不低，赢面更悲观，折价要更狠。</p>
+        <p>同样的计算，折价从二分之一变成三分之二：信念变了，均衡跟着变。</p>
+        <p>换个视角看机制：与其设计复杂流程，不如直接问，你的估值是多少。</p>
+        <p>行动空间等于类型空间的机制，叫直接显示机制；说真话就是恒等映射。</p>
+        <p>如果所有人说真话构成贝叶斯均衡，机制就叫贝叶斯诚实，缩写 BIC。</p>
+        <p>显示原理说：任何有贝叶斯均衡的机制，都能改造成一个同样结果、且直接显示诚实的机制。</p>
+        <p>例子：英国式升价拍卖。价格一路涨，出局的人按自己的估值退场；最后剩一人，按第二高估值成交。</p>
+        <p>它和二价拍卖结果相同：所以分析时，只需研究直接机制。</p>
+        <p>一价拍卖也能这样改写：最高者赢，付最高报价乘以人数减一再除以人数。</p>
+        <p>报价的期望份额是报价比例的玩家数减一次方，单调；按贝叶斯版迈尔森引理，期望付款由份额唯一确定。</p>
+        <p>积分算出来，正好是那个折价后的价格：改写自洽。</p>
+        <p>贝叶斯版引理和上一集很像：期望份额单调，期望付款等于报价乘期望份额，减去份额积分。</p>
+        <p>差别在哪？只锁期望付款，不锁具体收费规则：同一个期望，可以有很多种收法。</p>
+        <p>所以最优拍卖的分配规则唯一，收费方式不唯一。</p>
+        <p>于是收入等价定理登场：如果两个机制有相同的贝叶斯均衡结果，且零估值者不付钱，它们的期望收入相同。</p>
+        <p>验算：二价收入是人数减一除以人数加一；一价是最高估值的期望乘折价系数，结果一模一样。</p>
+        <p>换拍卖形式不改变收入，改变的是谁在什么时候付。</p>
+        <p>最后回答一个诱人的问题：放松到 BIC，收入上限会不会更高？</p>
+        <p>不会。虚拟福利的期望公式一字未变，最优分配还是虚拟价值上的福利最大化；而它有一个诚实机制实现。</p>
+        <p>所以迈尔森一九八一年就给出了答案：两种诚实没有收入差距。估值相关时除外，那超出本课范围。</p>
+        <p>这一集的主线：信息藏起来，贝叶斯模型，半价均衡，显示原理，收入等价。</p>
+        <p>一价二价之争，在独立估值的世界里其实没有收入输赢。</p>
+        <p>下一集：离开拍卖，回到投票：一群人怎么把偏好汇总成一个决定。</p>
+      </details>
+    </figure>
+
+    <p>前七集从“完全信息”一路走到 Myerson 最优拍卖：机制设计者知道估值分布，玩家也知道彼此的理性。但一价拍卖一开始就留下了一个洞：报价取决于别人报多少，别人报多少又取决于别人的估值。这个洞不是细节，而是<strong>模型缺了一块</strong>。这一集把“不知道别人的牌”正式写进模型。</p>
+
+    <h2 id="gap">0. 一价拍卖缺的那一块</h2>
+
+    <p>一价拍卖里，最高报价者赢，付自己的报价。给定别人都按某个策略出价，我的最优报价取决于我对别人报价的判断；而别人的报价又取决于他们的估值。于是“我该报多少”这个问题，无法在完全信息里回答。</p>
+
+    <p>第五集说答案在不完全信息。更准确地说，需要三样东西：</p>
+
+    <ul>
+      <li>每个人有一个<strong>类型</strong>，这里就是私人估值 $v_i$；</li>
+      <li>每个人对别人的类型有一个<strong>信念</strong>，通常写成一个分布；</li>
+      <li>策略不是“报一个数”，而是“按我的类型报一个数”：$b_i(v_i)$。</li>
+    </ul>
+
+    <h2 id="bayes-game">1. 贝叶斯博弈：把估值藏起来</h2>
+
+    <p>一个贝叶斯博弈由五样东西组成：玩家、行动空间、类型空间、收益函数，以及一个所有人共同知道的类型分布。策略是类型到行动的函数；看到自己的类型后，玩家用贝叶斯法则把先验更新成后验。</p>
+
+    <p>在独立估值下，看到自己的估值不会改变对别人估值的判断，所以先验等于后验。两人、估值独立、都在 $[0,1]$ 上均匀分布，是最小的可计算例子。此时策略是一条从估值到报价的曲线 $b(v)$；要找的是这条曲线在均衡里长什么样。</p>
+
+    <h2 id="halving">2. 半价均衡：两人对称</h2>
+
+    <p>先猜最简单的策略：两人都按估值的固定比例报，</p>
+
+    <p>$$b(v)=\alpha v.$$</p>
+
+    <p>比例 $\alpha$ 叫折价系数。我报 $b$，对应的估值是 $b/\alpha$；在对方估值均匀分布时，我赢的概率正好是 $b/\alpha$。于是期望收益是</p>
+
+    <p>$$\pi(b)=\frac{b}{\alpha}(v-b).$$</p>
+
+    <p>这是关于 $b$ 的开口向下二次函数。求导：</p>
+
+    <p>$$\pi'(b)=\frac{v-2b}{\alpha}=0\quad\Longrightarrow\quad b^*=\frac v2.$$</p>
+
+    <p>最优报价是估值的一半，也就是 $\alpha=1/2$。把 $\alpha=1/2$ 代回，赢面 $b/\alpha=2b\le v$ 在 $b\le v/2$ 时成立，自洽。所以两人对称时，<strong>半价报是贝叶斯纳什均衡</strong>。</p>
+
+    <p>直觉：报得越高，赢面越大，但赢下后的差价越小；二次函数的顶点正好在“赢面”和“差价”的平衡点。</p>
+
+    <h2 id="n-bidders">3. n 人：折价变成 $(n-1)/n$</h2>
+
+    <p>把对手从 1 个扩展到 $n-1$ 个，别人都按同一个系数 $\alpha$ 报。我的报价比例是 $b/\alpha$，赢过每一个对手的概率都是它，独立时赢面是</p>
+
+    <p>$$\left(\frac{b}{\alpha}\right)^{n-1}.$$</p>
+
+    <p>期望收益变成</p>
+
+    <p>$$\pi(b)=\left(\frac{b}{\alpha}\right)^{n-1}(v-b).$$</p>
+
+    <p>对 $b$ 求导，最优报价满足 $b=(n-1)v/n$，因此</p>
+
+    <p>$$\alpha^*=\frac{n-1}{n}.$$</p>
+
+    <p>人越多，折价越轻，报价越接近估值。竞争把信息租金挤掉：这是“赢家诅咒”的另一面。</p>
+
+    <h2 id="correlated">4. 相关估值：折价变 $2/3$</h2>
+
+    <p>独立估值是一个强假设。若两人的估值来自一个公共参数附近的分布，看到自己的高估值就会推断对方也不低，赢面变悲观，最优折价要更狠。</p>
+
+    <p>课件里的最小例子：公共参数 $t\in[0,1/2]$，两人的估值都在 $[t,t+1/2]$ 上抽样。我估值 $0.9$ 时，对方区间下界被推到 $0.4$；我估值 $0.2$ 时，对方区间上界只到 $0.7$。同样的求导，折价从 $1/2$ 变成 $2/3$。</p>
+
+    <p>结论不是“半价永远对”，而是：<strong>均衡依赖信念；信念依赖模型</strong>。分布一变，折价系数就变。</p>
+
+    <h2 id="direct">5. 直接显示机制与 BIC</h2>
+
+    <p>与其设计复杂流程，不如直接问：“你的估值是多少？”如果行动空间等于类型空间，机制就叫<strong>直接显示机制</strong>；说真话就是恒等映射 $b(v)=v$。</p>
+
+    <p>如果所有人说真话构成贝叶斯纳什均衡，机制就叫<strong>贝叶斯诚实</strong>（BIC）。形式化地，对每个类型 $v_i$ 和每个可能的报价 $b_i$，</p>
+
+    <p>$$\mathbb{E}_{v_{-i}}\bigl[u_i(v_i,v_{-i};v_i)\bigr]\ge
+    \mathbb{E}_{v_{-i}}\bigl[u_i(b_i,v_{-i};v_i)\bigr].$$</p>
+
+    <p>左边是按真实类型报，右边是改报 $b_i$；期望对别人的类型取。</p>
+
+    <h2 id="revelation">6. 显示原理：只看直接机制</h2>
+
+    <p>显示原理说：任何一个有贝叶斯均衡的机制，都能改造成一个<strong>同样结果</strong>、且直接显示诚实的机制。于是分析机制时，不必研究所有复杂流程，只需研究直接机制。</p>
+
+    <p>英国式升价拍卖是一个好例子：价格从 600 一路涨，出局者按自己的估值退场，最后剩一人，按第二高估值成交。它和二价拍卖结果相同。很多看起来不同的流程，在均衡结果上可以互相改写。</p>
+
+    <h2 id="bic-auction">7. 把一价拍卖改写成直接机制</h2>
+
+    <p>一价拍卖也能这样改写：最高者赢，付“最高报价乘 $(n-1)/n$”。在对称独立估值下，报价 $b$ 的期望份额是</p>
+
+    <p>$$x(b)=b^{\,n-1},$$</p>
+
+    <p>它单调。按贝叶斯版迈尔森引理，期望付款由份额唯一确定：</p>
+
+    <p>$$\mathbb{E}[p(v)]=\mathbb{E}[v\,x(v)]-\int_0^v x(z)\,dz.$$</p>
+
+    <p>把 $x(b)=b^{n-1}$ 代进去，积分得到 $(n-1)/n\cdot b^n$，正好是折价后的价格。改写自洽。</p>
+
+    <p>与第 7 集的 DSIC 版引理相比，贝叶斯版只锁<strong>期望付款</strong>，不锁具体收费规则：同一个期望付款，可以有很多种收法。所以最优拍卖的分配规则唯一，收费方式不唯一。</p>
+
+    <h2 id="equivalence">8. 收入等价：一价二价没有收入输赢</h2>
+
+    <p>收入等价定理：如果两个机制有相同的贝叶斯均衡结果，且零估值者不付钱，它们的期望收入相同。</p>
+
+    <p>验算：二价拍卖的收入是 $(n-1)/(n+1)$；一价拍卖的收入是最高估值的期望 $n/(n+1)$ 乘折价 $(n-1)/n$，乘积一模一样。换拍卖形式不改变期望收入，改变的是谁在什么时候付。</p>
+
+    <p>最后回答一个诱人的问题：放松到 BIC，收入上限会不会更高？不会。虚拟福利的期望公式一字未变，最优分配还是虚拟价值上的福利最大化，而它有一个诚实机制实现。Myerson 1981 已经给出答案：两种诚实没有收入差距。估值相关时除外，那超出本课范围。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集把“不知道别人的牌”写进了模型：类型、信念、策略函数、BNE。两人半价、n 人 $(n-1)/n$、相关估值 $2/3$，都是同一个求导在不同信念下的结果。显示原理把复杂机制收进直接机制，贝叶斯版引理再把期望付款锁成面积公式，最后收入等价说明一价与二价在独立估值下没有收入输赢。</p>
+
+    <p>下一集离开拍卖，回到投票：一群人各有一张排序票，怎样把偏好汇总成一个赢家？答案是——没有完美的汇总办法。</p>
+</main>
