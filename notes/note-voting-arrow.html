@@ -1,0 +1,294 @@
+<!--note-page
+{"pageTitle": "投票与不可能定理：没有完美的汇总办法 · 学习笔记", "pageDescription": "一群人各有一张排序票，要把偏好汇总成一个赢家。两候选时多数票几乎是唯一答案，但三候选开始失灵：多数票选出的人可能被另一个人两两击败，孔多塞赢家甚至可能不存在。科普兰与博尔达各有取舍；匿名、中立、可解不能全要；梅定理锁定两候选；阿罗与吉巴德-萨特斯韦特锁死更多候选。九集收束：个人理性与集体结果之间，没有免费的午餐。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">计算经济学 · 第 9 集</p>
+    <h1>投票与不可能定理：没有完美的汇总办法</h1>
+
+    <blockquote>
+      前面八集从博弈到拍卖，都在处理多个人的选择。最后一集回到最朴素的场景：<strong>投票</strong>。一群人各有一张排序票，要把它们汇总成一个赢家。两候选时多数票几乎是唯一答案；三候选开始失灵：多数票选出的人可能被另一个人两两击败，孔多塞赢家甚至可能不存在。科普兰与博尔达各有取舍；匿名、中立、可解不能全要；梅定理锁定两候选；阿罗与吉巴德-萨特斯韦特锁死更多候选。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/voting-poster.jpg">
+        <source src="media/voting-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/voting-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/voting-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 6 分 15 秒 · 有口播和字幕：从多数票、孔多塞循环，到梅定理、阿罗与吉巴德-萨特斯韦特</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前面八集，从博弈到拍卖，都在处理多个人的选择。最后一集回到最朴素的场景：投票。</p>
+        <p>一群人各有一张排序票，要把它们汇总成一个赢家。听起来简单，但这一集要证明：没有完美的汇总办法。</p>
+        <p>场景写清楚：若干个候选，若干位投票人；每人给所有候选一个严格排序，没有并列。</p>
+        <p>所有排序合在一起，叫一个偏好组合；投票规则就是一台机器：输入组合，输出赢家。</p>
+        <p>这一集问：哪些规则讲得通？哪些性质能同时要？</p>
+        <p>两个候选时，答案几乎是唯一的：多数票。七十五比二十五，赢家显然。</p>
+        <p>但五十比五十怎么办？让规则掷硬币，它就不再是一个确定的函数；按编号判，又偏袒一方。</p>
+        <p>先假设投票人数是奇数，把这个麻烦放到后面。</p>
+        <p>三个候选立刻不一样。一百零二人排甲乙丙，一百零一人排乙丙甲，一百人排丙乙甲。</p>
+        <p>只看第一名，甲得一百零二票最多，多数票规则选甲。</p>
+        <p>可两两比较，乙赢过甲，也赢过丙：全场大约三分之二的人认为乙比甲好。</p>
+        <p>这种两两全胜的候选，叫孔多塞赢家，看起来是最该赢的人。</p>
+        <p>可惜它不一定存在。三人各排一圈：甲乙丙、乙丙甲、丙甲乙，人数相等。</p>
+        <p>甲胜乙、乙胜丙、丙胜甲：石头剪刀布。两两比较的结果循环了，没有全胜者。</p>
+        <p>没有全胜者时，怎么选？常见三招。</p>
+        <p>只看第一名，谁票多谁赢。或者把两两胜负画成图，用胜场减负场记分，叫科普兰。或者按名次给分：第一名加二，第二名零，第三名减二，叫博尔达。</p>
+        <p>再看一张只差一票的表：一百零二、一百零一、一百、一。三招给出三个答案：多数票选甲，科普兰三人打平，博尔达选乙。</p>
+        <p>科普兰满足孔多塞原则：全胜者一定最高分。博尔达不满足。</p>
+        <p>三票排甲乙丙，两票排乙丙甲：博尔达选乙，可两两比较甲才是全胜者。</p>
+        <p>科普兰的毛病是打平太多：规则经常给不出唯一赢家。</p>
+        <p>评价规则要有标准。第一条匿名：交换两个投票人的票，结果不变。第二条中立：把两个候选在所有票里对调，结果跟着对调。第三条可解：规则必须给出确定结果。</p>
+        <p>三条一起要，就不可能。两人两候选、各投一边，平局怎么破都得罪某条。</p>
+        <p>投票人取奇数，两候选时能绕过；这条不可能定理，是社会选择里最有名的结论之一。</p>
+        <p>还有几条常见标准。帕累托：所有人都觉得乙好过甲，乙就不能输给甲。映射满：每个候选都有机会赢。非独裁：没有哪位投票人的第一选择永远说了算。</p>
+        <p>单调：赢家被更多人抬到更高，还得赢。诚实：说真话不受损。</p>
+        <p>两候选加奇数人时，梅定理给出唯一答案：多数票。</p>
+        <p>证明很短：假设某规则不按多数，却同时满足匿名和中立。找出一个组合，甲赢但乙票更多。</p>
+        <p>让刚好够翻盘的乙支持者改投甲。单调性说甲还得赢；匿名加中立说改完票该轮到乙赢。矛盾。</p>
+        <p>候选超过两个，麻烦变大。吉巴德和萨特斯韦特定理：只要规则诚实且映射满，它就只能是独裁。</p>
+        <p>换个说法：除了独裁，任何规则都能被某种组合下的谎报操纵。</p>
+        <p>这不是说投票没用，而是说：要么接受可操纵，要么限制偏好形状。</p>
+        <p>把这套逻辑推到排序输出，就是阿罗不可能定理。</p>
+        <p>社会排序函数吃进所有个人排序，吐出一条社会排序。要全体一致、要无关选项独立：甲乙的相对顺序只由大家对甲乙的看法决定；还要非独裁。</p>
+        <p>三个候选以上时，三条至多同时满足两条。证明的关键是断点：票一点点从甲翻到乙，社会排序翻转的那一刻，那个人就是独裁者。</p>
+        <p>吉巴德和萨特斯韦特正是借阿罗来证：把选出赢家的规则扩展成完整排序，它满足一致、独立、非独裁，阿罗立刻给出矛盾。</p>
+        <p>于是诚实加映射满，只剩独裁一条路。</p>
+        <p>出路是换假设：比如偏好按一维光谱排开，中间选民定理就能救场。</p>
+        <p>这一集的主线：多数票、孔多塞、科普兰、博尔达各有取舍；匿名、中立、可解不能全要；梅定理锁定两候选；阿罗与吉巴德和萨特斯韦特锁死更多候选。</p>
+        <p>九集下来，主线是同一件事：个人理性与集体结果之间，没有免费的午餐。</p>
+        <p>下一步，是把这些规则放进实验和计算里继续看。</p>
+      </details>
+    </figure>
+
+    <p>前八集的关键词是“策略”和“机制”：博弈论问别人会怎么选，机制设计问怎么让人说真话。这一集把镜头拉远：一群人各有一张排序票，怎样把偏好汇总成一个集体的决定？答案不是“找一条更好的规则”，而是一组<strong>不可能定理</strong>：有些性质不能同时满足。</p>
+
+    <h2 id="setting">0. 投票设定</h2>
+
+    <p>有若干个候选 $C$，若干位投票人。每位投票人给所有候选一个<strong>严格排序</strong>，没有并列。所有人排序合在一起，叫一个偏好组合（profile）。投票规则是一台机器：</p>
+
+    <p>$$f:\ \text{profile}\ \longrightarrow\ \text{winner}\in C.$$</p>
+
+    <p>这一集问三件事：哪些规则讲得通？哪些性质能同时要？如果要不全，各自要付什么代价？</p>
+
+    <h2 id="two">1. 两候选：多数票几乎是唯一答案</h2>
+
+    <p>两个候选时，多数票非常自然：75 比 25，赢家显然。50 比 50 时麻烦出现：让规则掷硬币，它就不再是一个确定的函数；按编号判，又偏袒一方。</p>
+
+    <p>先假设投票人数是奇数，把平局放到公理部分。梅定理（May 1952）说：两候选、奇数人，若规则满足匿名、中立、单调、可解，则它<strong>只能是多数票</strong>。</p>
+
+    <ul>
+      <li><strong>匿名</strong>：交换两个投票人的票，结果不变；</li>
+      <li><strong>中立</strong>：把所有票里的两个候选对调，结果跟着对调；</li>
+      <li><strong>单调</strong>：赢家被更多人抬到更高，还得赢；</li>
+      <li><strong>可解</strong>：规则必须给出确定结果。</li>
+    </ul>
+
+    <p>证明很短：假设某规则不按多数，却满足匿名和中立。找一个组合，甲赢但乙票更多；让刚好够翻盘的乙支持者改投甲。单调性说甲还得赢；匿名加中立说改完票该轮到乙赢。矛盾。</p>
+
+    <h2 id="three">2. 三候选：多数票失灵</h2>
+
+    <p>三候选立刻不一样。取三列票：</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>人数</th><th>排序</th></tr></thead>
+        <tbody>
+          <tr><td>102</td><td>甲 &gt; 乙 &gt; 丙</td></tr>
+          <tr><td>101</td><td>乙 &gt; 丙 &gt; 甲</td></tr>
+          <tr><td>100</td><td>丙 &gt; 乙 &gt; 甲</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>只看第一名，甲得 102 票最多，多数票规则选甲。可两两比较：</p>
+
+    <ul>
+      <li>乙对甲：101 + 100 = 201 人认为乙好过甲，只有 102 人认为甲好过乙；</li>
+      <li>乙对丙：102 + 101 = 203 人认为乙好过丙，只有 100 人认为丙好过乙。</li>
+    </ul>
+
+    <p>乙两两全胜，全场约三分之二的人认为乙比甲好，但多数票选了甲。这是“两种合理”的冲突，不是算错。</p>
+
+    <h2 id="condorcet">3. 孔多塞赢家与循环</h2>
+
+    <p>两两全胜的候选，叫<strong>孔多塞赢家</strong>，看起来是最该赢的人。可惜它不一定存在。三人各排一圈：甲乙丙、乙丙甲、丙甲乙，人数相等。于是</p>
+
+    <p>$$\text{甲}\succ\text{乙},\qquad
+    \text{乙}\succ\text{丙},\qquad
+    \text{丙}\succ\text{甲}.$$</p>
+
+    <p>石头剪刀布。两两比较的结果循环了，没有全胜者。</p>
+
+    <h2 id="methods">4. 三种规则，三个答案</h2>
+
+    <p>没有全胜者时，常见三招：</p>
+
+    <ul>
+      <li><strong>多数票</strong>：只看第一名，谁票多谁赢；</li>
+      <li><strong>科普兰</strong>：把两两胜负画成图，用胜场减负场记分；</li>
+      <li><strong>博尔达</strong>：按名次给分。三候选时第一名 $+2$、第二名 $0$、第三名 $-2$。</li>
+    </ul>
+
+    <p>取一张只差一票的表：102、101、100、1。三种规则给出三个答案：多数票选甲，科普兰三人打平，博尔达选乙。规则不同，答案不同，先别急着说谁对。</p>
+
+    <h2 id="borda">5. 博尔达违反孔多塞</h2>
+
+    <p>科普兰满足孔多塞原则：全胜者一定最高分。博尔达不满足。反例：三票排甲乙丙，两票排乙丙甲。博尔达分数：</p>
+
+    <p>$$\text{甲}:3\cdot2+2\cdot(-2)=2,\qquad
+    \text{乙}:3\cdot0+2\cdot2=4,\qquad
+    \text{丙}:3\cdot(-2)+2\cdot0=-6.$$</p>
+
+    <p>博尔达选乙。可两两比较：甲以 3:2 胜乙，也以 3:2 胜丙，甲才是孔多塞赢家。博尔达把“第二名很多”的乙推上去，牺牲了两两全胜的甲。</p>
+
+    <p>科普兰的毛病是打平太多：规则经常给不出唯一赢家。两套规则各有取舍，没有全能选手。</p>
+
+    <h2 id="anr">6. 匿名、中立、可解不能全要</h2>
+
+    <p>评价规则要有标准。三条最基本的：</p>
+
+    <ul>
+      <li><strong>匿名</strong>：交换两个投票人的票，结果不变；</li>
+      <li><strong>中立</strong>：把两个候选在所有票里对调，结果跟着对调；</li>
+      <li><strong>可解</strong>：规则必须给出确定结果。</li>
+    </ul>
+
+    <p>两人、两候选、各投一边：平局怎么破都得罪某条。掷硬币违反可解；按编号判违反匿名或中立。三条一起要，就不可能。投票人取奇数，两候选时能绕过；这条不可能定理，是社会选择里最有名的结论之一。</p>
+
+    <h2 id="axioms2">7. 更多标准</h2>
+
+    <ul>
+      <li><strong>帕累托</strong>：所有人都觉得乙好过甲，乙就不能输给甲；</li>
+      <li><strong>映射满</strong>：每个候选都有机会赢；</li>
+      <li><strong>非独裁</strong>：没有哪位投票人的第一选择永远说了算；</li>
+      <li><strong>单调</strong>：赢家被更多人抬到更高，还得赢；</li>
+      <li><strong>诚实</strong>：说真话不受损。</li>
+    </ul>
+
+    <p>标准越多，越难同时满足。接下来从两候选开始，逐个加码。</p>
+
+    <h2 id="may">8. 梅定理：两候选只剩多数票</h2>
+
+    <p>两候选加奇数人时，梅定理给出唯一答案：多数票。证明已经在第 1 节给出：不按多数，就会与匿名、中立或单调冲突。</p>
+
+    <h2 id="gs">9. 吉巴德-萨特斯韦特：三候选只剩独裁</h2>
+
+    <p>候选超过两个，麻烦变大。吉巴德-萨特斯韦特定理：只要规则<strong>诚实</strong>（说真话不受损）且<strong>映射满</strong>（每个候选都有机会赢），它就只能是<strong>独裁</strong>。</p>
+
+    <p>换个说法：除了独裁，任何规则都能被某种组合下的谎报操纵。这不是说投票没用，而是说：要么接受可操纵，要么限制偏好形状。</p>
+
+    <h2 id="arrow">10. 阿罗不可能定理</h2>
+
+    <p>把逻辑推到“排序输出”，就是阿罗不可能定理。社会排序函数吃进所有个人排序，吐出一条社会排序。三条公理：</p>
+
+    <ul>
+      <li><strong>全体一致</strong>（U）：所有人都认为甲好过乙，社会排序也把甲排在乙前；</li>
+      <li><strong>无关选项独立</strong>（IIA）：甲乙的相对顺序只由大家对甲乙的看法决定；</li>
+      <li><strong>非独裁</strong>（ND）：没有一个人永远决定社会排序。</li>
+    </ul>
+
+    <p>三个候选以上时，三条至多同时满足两条。证明的关键是<strong>断点</strong>：票一点点从甲翻到乙，社会排序翻转的那一刻，那个人就是独裁者。</p>
+
+    <h2 id="gs-proof">11. 借阿罗证 GS</h2>
+
+    <p>吉巴德和萨特斯韦特正是借阿罗来证：把选出赢家的规则扩展成完整排序，它满足一致、独立、非独裁，阿罗立刻给出矛盾。于是诚实加映射满，只剩独裁一条路。</p>
+
+    <p>出路是换假设：比如偏好按一维光谱排开，中间选民定理就能救场。</p>
+
+    <h2 id="summary">12. 九集收束</h2>
+
+    <p>这一集的主线：多数票、孔多塞、科普兰、博尔达各有取舍；匿名、中立、可解不能全要；梅定理锁定两候选；阿罗与吉巴德-萨特斯韦特锁死更多候选。</p>
+
+    <p>九集下来，主线是同一件事：<strong>个人理性与集体结果之间，没有免费的午餐</strong>。下一步，是把这些规则放进实验和计算里继续看。</p>
+</main>
