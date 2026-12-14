@@ -1,0 +1,262 @@
+<!--note-page
+{"pageTitle": "切蛋糕与公平分配：公平到底要几刀 · 学习笔记", "pageDescription": "把蛋糕写成 [0,1] 区间，每个人用价值密度函数给每段打分，一段的价值就是积分。比例公平要求每人自评至少 1/n；两人用“我切你选”，n 人用拖刀法，n−1 刀实现比例公平。更强的无嫉妒要求不比任何人差，它蕴含比例但反过来不成立。无嫉妒分配一定存在，三人有塞尔弗里奇–康威五刀协议，更多人靠布拉姆斯–泰勒递归，刀数爆炸。罗伯逊–韦布查询模型下，比例公平 Θ(n log n) 次查询，精确无嫉妒昂贵且与 PPAD 难解性相关；工程里常用近似与离散化折中。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">计算经济学 · 第 10 集</p>
+    <h1>切蛋糕与公平分配：公平到底要几刀</h1>
+
+    <blockquote>
+      前九集都在把多个人的选择汇总成一个结果，这一集换成<strong>分配</strong>：一块蛋糕，几个人分。公平有两种强度——比例公平只要人人过平均线，无嫉妒要求谁都不眼馋别人。两种标准都能算，但代价差一大截：比例公平 n−1 刀就能做到，无嫉妒要复杂的协议，精确求解甚至和 PPAD 难解性挂上钩。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/cake-poster.jpg">
+        <source src="media/cake-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/cake-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/cake-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 50 秒 · 有口播和字幕：从价值密度、比例公平、拖刀法，到无嫉妒、三人五刀协议与查询复杂度</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前九集都在回答同一个问题：一群人怎么选出一个结果。这一集换一种目标：不选了，直接把一块蛋糕分掉。</p>
+        <p>分得平均，看起来很简单；可如果每个人口味不同，什么叫公平？这一集给两种标准，和它们的代价。</p>
+        <p>先把蛋糕写成一条线段，零到一。每个人有自己的价值密度函数：糖霜在哪里、巧克力在哪里，各人评价完全不同。</p>
+        <p>一段蛋糕的价值，就是价值密度在这段上的积分。同一条线段，在两套函数下，值钱的位置可以完全不一样。</p>
+        <p>第一个标准叫比例公平：n 个人分，每个人自己评价自己拿到的那块，至少是整块蛋糕的 n 分之一。</p>
+        <p>三个人就至少三分之一。它不问别人拿了多少，只看自己有没有过平均线。</p>
+        <p>两个人时，一把刀就够了：我切，你选。</p>
+        <p>切的人把蛋糕切成自己眼里相等的两半，所以对方挑哪半，他都拿到一半；选的人当然挑自己更想要的一半，至少一半。</p>
+        <p>一刀下去，两个人都满意，而且谁都不羡慕对方。</p>
+        <p>人多了怎么办？把刀从左往右慢慢推，每个人心里都有一个阈值：整块蛋糕的 n 分之一。</p>
+        <p>谁的阈值先到，这一段就切给他，然后从当前位置重新开始。每人拿到的那一段，都恰好是自己眼里的 n 分之一；最后一个人拿剩下的。</p>
+        <p>n 减一刀，人人过线。</p>
+        <p>比例公平只保证不下平均线，不保证心里舒服。更强的标准是无嫉妒：我拿的那块，在我自己的价值函数下，不能比别人少。</p>
+        <p>无嫉妒一定比例公平：比所有人都多，自然多过平均值。反过来不成立：过线和舒服，是两件事。</p>
+        <p>无嫉妒的分配一定存在。把切法看成连续变化的参数，嫉妒程度跟着连续变化；用连续性和不动点的论证，总能找到一个谁都不嫉妒的切点。</p>
+        <p>存在不等于好找。切蛋糕问题的核心矛盾，从这里开始。</p>
+        <p>三个人有一把经典剪刀，塞尔弗里奇和康威的方案。先把蛋糕切成三等份；如果另外两个人不抢同一块，直接分完。</p>
+        <p>如果有人抢同一块，就把它修剪到两人眼里的次优位置，先给最有资格的人；剪下来的碎块和别的块合并，再用一次我切你选。</p>
+        <p>最多五刀、十一段，三人都无嫉妒。</p>
+        <p>人再多呢？布拉姆斯和泰勒给出递归方案：把新玩家一个一个插进已有的无嫉妒分配，每一步只动一两个人的份额。</p>
+        <p>存在性问题解决了，代价很直接：刀数和段数随着人数爆炸式增长。</p>
+        <p>算法怎么衡量贵不贵？我们看不到整条价值曲线，只能向玩家提问。</p>
+        <p>标准查询模型只允许两种问题：估，这段值多少；切，值这么多的地方在哪里。用提问次数衡量算法复杂度。</p>
+        <p>结果很不给面子。比例公平很便宜：n 个人，查询次数大约 n 乘 log n 量级，拖刀就是现成方案。</p>
+        <p>精确无嫉妒很贵：三人以上，查询次数会爆炸，问题本身被证明和一类叫 PPAD 的难解问题一样难。</p>
+        <p>公平每强一档，代价就跳一级。</p>
+        <p>所以工程里常用折中。要么接受近似：允许每个人稍微不满意，但差距有上界；要么把估值离散成阶梯，把连续问题变成有限问题。</p>
+        <p>分预算、分遗产、分广告位，大多用比例公平或近似方案，而不是死磕精确无嫉妒。</p>
+        <p>这一集：比例公平过平均线，无嫉妒管心里舒服；两人一刀，n 人拖刀，三人五刀，再多就爆炸。</p>
+        <p>公平可以定义，也可以计算，但没有免费的午餐。强度每加一档，代价就多一层，这正是计算经济学想量清楚的那条曲线。</p>
+      </details>
+    </figure>
+
+    <p>前九集的问题是“选”：投票、拍卖、机制设计，最后都落到一个赢家或一份分配。这一集换成“分”：资源已经在那儿，几个人要把它切成各自的一份。听着更简单，但“公平”这个词一旦写进公式，就会暴露出两套强度不同的标准，以及它们之间悬殊的计算代价。</p>
+
+    <h2 id="model">0. 建模：把蛋糕写成函数</h2>
+
+    <p>先把蛋糕看成长度为 1 的线段 $[0,1]$。每个人有一个<strong>价值密度函数</strong> $f_i(x)\ge 0$，表示他对位置 $x$ 附近每单位长度蛋糕的估值。糖霜、巧克力、水果各在什么地方，决定了 $f_i$ 的形状；不同人的函数可以差别很大。假设 $f_i$ 分段连续，保证可积。</p>
+
+    <p>一段区间 $[a,b]$ 对第 $i$ 个人的价值，就是密度在这段上的积分：</p>
+
+    <p>$$v_i([a,b])=\int_a^b f_i(x)\,dx.$$</p>
+
+    <p>一次分配把蛋糕切成若干段 $S_1,\dots,S_n$，玩家各拿一段。公平与否，都用每个人<em>自己的</em>价值函数来评判——这就是切蛋糕和分钱最大的不同：没有统一的尺子。</p>
+
+    <h2 id="prop">1. 比例公平：人人过平均线</h2>
+
+    <p>最弱也最常用的标准是<strong>比例公平</strong>（proportional）：</p>
+
+    <p>$$v_i(S_i)\ \ge\ \frac{1}{n}\quad\text{对每个 } i.$$</p>
+
+    <p>它只看自己：不管别人拿了多少，我拿到的在我眼里至少是整块的 $1/n$。三个人就至少三分之一。它不问公平的“感觉”，只保证没有人的份额跌破平均线。</p>
+
+    <h2 id="two">2. 两人：我切你选</h2>
+
+    <p>两个人时，一个刀法就够了：甲把蛋糕切成自己眼里相等的两半，乙先挑，甲拿剩下的一半。</p>
+
+    <ul>
+      <li>对甲：两块在他眼里都是 $1/2$，乙挑走哪块，他剩下的都是 $1/2$；</li>
+      <li>对乙：两块里挑自己更想要的，至少是 $1/2$，通常更多。</li>
+    </ul>
+
+    <p>所以两个人都至少拿到一半，而且谁都不觉得对方那块更好——一刀同时满足比例公平和更强的无嫉妒。</p>
+
+    <h2 id="knife">3. n 人：拖刀法</h2>
+
+    <p>人多了，“切一半让人挑”没法直接用。杜宾斯–斯潘尼尔（Dubins–Spanier）的<strong>拖刀法</strong>把“我切你选”推广到 $n$ 人：</p>
+
+    <ol>
+      <li>每个人心里有一个阈值：整块蛋糕的 $1/n$；</li>
+      <li>刀从左往右缓慢推进，谁的阈值先被满足，就在那里切下，把这一段给他；</li>
+      <li>从切点继续，对剩下的人重复；</li>
+      <li>最后一个人拿剩下的全部。</li>
+    </ol>
+
+    <p>前 $n-1$ 个人拿到的段，在自己眼里恰好值 $1/n$；最后一人眼里的剩余价值等于 $1$ 减去前面被切走的（在他眼里都少于 $1/n$），所以不少于 $1/n$。总共 $n-1$ 刀，人人过线。</p>
+
+    <p>拖刀法保证的是比例公平，不是无嫉妒：先拿的人不知道后面还剩什么，拿到的段可能恰好是别人更想要的那段。</p>
+
+    <h2 id="envy">4. 无嫉妒：比比例更强</h2>
+
+    <p>更强的标准是<strong>无嫉妒</strong>（envy-free）：</p>
+
+    <p>$$v_i(S_i)\ \ge\ v_i(S_j)\quad\text{对所有 } i,j.$$</p>
+
+    <p>我拿的那块，在我自己的价值函数下，不比任何人的差。它蕴含比例公平：如果某人拿到不足 $1/n$，其余 $n-1$ 人合计超过 $(n-1)/n$，其中必有一块在他眼里超过 $1/n$，他就会嫉妒——矛盾。反过来不成立：每人自评都过了 $1/n$，仍可能有人拿的那块明显更值钱，别人看着眼馋。</p>
+
+    <h2 id="exists">5. 存在性：一定有，但不好找</h2>
+
+    <p>无嫉妒的分配一定存在。把切法看成连续变化的参数（比如前 $n-1$ 个切点），每个人的“嫉妒程度”随参数连续变化；用连续性与不动点论证（离散版本就是斯佩纳引理），总能找到一组切点让所有人都不嫉妒。</p>
+
+    <p>但“存在”不等于“容易算”。存在性证明往往不给出高效算法，切蛋糕真正难的地方从这里开始。</p>
+
+    <h2 id="three">6. 三人：塞尔弗里奇–康威协议</h2>
+
+    <p>三人有一把经典剪刀，最多五刀、十一段，保证无嫉妒：</p>
+
+    <ol>
+      <li>甲把蛋糕切成自己眼里的三等份；</li>
+      <li>乙、丙各自指出愿意接受哪几块。如果他们想要不同的块，直接按需分配，甲拿剩下那块——结束；</li>
+      <li>否则乙、丙都想抢同一块 $X$。乙把 $X$ 修剪到自己的“两块并列最优”位置，剪下的部分记为 $T$；丙先在修剪后的 $X$ 和另外两块里挑，乙拿自己更想要的，甲拿最后一块；</li>
+      <li>最后把 $T$ 分给三人：由没拿到 $X$ 的人把 $T$ 按自己的估值三等分，另外两人先挑，他拿剩下的。</li>
+    </ol>
+
+    <p>每一步都只保证一件事：参与的人不嫉妒已经定下的份额。三步叠起来，三人都无嫉妒，刀数有上界。这个协议是切蛋糕理论里最著名的构造之一。</p>
+
+    <h2 id="many">7. 更多人：递归插入与代价爆炸</h2>
+
+    <p>四人以上没有这么简洁的固定流程，但存在性依然成立。布拉姆斯–泰勒（Brams–Taylor）给出递归方案：把新玩家逐个插入已有的无嫉妒分配，每一步只重切一两个人的份额，其余不动。</p>
+
+    <p>代价很直接：刀数和段数随着人数爆炸式增长。存在性可以保证，效率不能。</p>
+
+    <h2 id="query">8. 查询模型：算法只能提问</h2>
+
+    <p>评价算法，不能假设我们能看到整条价值密度函数——那等于把无限信息免费送人。罗伯逊–韦布（Robertson–Webb）查询模型只允许两种提问：</p>
+
+    <ul>
+      <li><strong>估</strong> $\mathrm{Eval}_i(x,y)$：返回第 $i$ 人在区间 $[x,y]$ 上的价值；</li>
+      <li><strong>切</strong> $\mathrm{Cut}_i(x,v)$：返回切点 $y$，使 $[x,y]$ 对第 $i$ 人恰好值 $v$。</li>
+    </ul>
+
+    <p>算法的复杂度用查询次数衡量。注意这里不谈“读入多少个数字”，因为价值函数根本不是有限对象；这正是切蛋糕复杂度理论有意思的地方。</p>
+
+    <h2 id="complex">9. 复杂度：比例便宜，无嫉妒昂贵</h2>
+
+    <p>在查询模型下，两套标准的代价极不对称：</p>
+
+    <ul>
+      <li><strong>比例公平</strong>：$n$ 个人只需 $\Theta(n\log n)$ 次查询，拖刀法就是现成的实现；</li>
+      <li><strong>精确无嫉妒</strong>：三人以上，查询次数会爆炸。把问题离散化之后，精确求解与斯佩纳引理相关，被证明和 PPAD 类难解问题一样难。</li>
+    </ul>
+
+    <p>换句话说：公平每强一档，代价就跳一级。比例公平是“人人过线”，计算上温和；无嫉妒是“谁都不眼馋”，计算上昂贵。</p>
+
+    <h2 id="practice">10. 工程上的折中</h2>
+
+    <p>实际系统很少死磕精确无嫉妒，常见三类折中：</p>
+
+    <ul>
+      <li><strong>近似</strong>：允许 $\varepsilon$ 的嫉妒余量，把不可能变成可计算；</li>
+      <li><strong>离散化</strong>：把连续估值换成阶梯函数，把问题变成有限的组合问题；</li>
+      <li><strong>限制估值形状</strong>：假设分段线性或单峰，让算法有结构可依。</li>
+    </ul>
+
+    <p>分预算、分遗产、分广告位，大多用比例公平或近似方案。公平不是越强越好，而是要和计算代价一起权衡。</p>
+
+    <h2 id="summary">11. 小结</h2>
+
+    <p>这一集把“分配”写进模型：价值密度、积分、比例公平；两人一刀、n 人拖刀；无嫉妒的更强要求、存在性与三人五刀协议；查询模型下的 $\Theta(n\log n)$ 与 PPAD 难解性。一句话：公平可以定义，也可以计算，但没有免费的午餐。</p>
+
+    <p>强度每加一档，代价就多一层。计算经济学关心的，正是这条“强度—代价”的曲线。</p>
+</main>
