@@ -1,0 +1,247 @@
+<!--note-page
+{"pageTitle": "公钥密码：RSA 与 Diffie-Hellman · 学习笔记", "pageDescription": "公钥密码把锁和钥匙分开：加密用公开的锁，解密靠私有的钥匙，根基是陷门单向函数。模运算、欧拉定理与模逆凑成三件工具；RSA 用两大素数造出 (n,e) 与 d，加解密靠 ed≡1 (mod φ(n)) 与欧拉定理闭环，安全性押在整数分解难，p、q 太近或共用 n 会全盘皆输。课本 RSA 需要 OAEP 随机化填充，时序与实现细节也泄露私钥。Diffie-Hellman 不传钥匙，双方交换 g^a、g^b 各自算出 g^{ab}，代价是没有认证，中间人可两头换钥。椭圆曲线以 256 位实现 3072 位 RSA 的强度，SM2 建立在其上。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">密码学与信息安全基础 · 第 3 集</p>
+    <h1>公钥密码：RSA 与 DH 密钥交换</h1>
+
+    <blockquote>
+      对称密码的死结在于：双方必须<b>先共享同一把钥匙</b>，可第一把钥匙怎么在公开网络上安全送达？公钥密码的答案是<strong>把锁和钥匙分开</strong>——加密用公开的锁，解密只有主人手里的钥匙。RSA 把安全性押在<strong>整数分解难</strong>，Diffie-Hellman 押在<strong>离散对数难</strong>，椭圆曲线用更短的钥匙达到同样的强度。但这一集也要看到：没有认证，数学再漂亮也会被中间人拆开。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/pubkey-poster.jpg">
+        <source src="media/pubkey-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/pubkey-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/pubkey-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 06 秒 · 有口播和字幕：从陷门单向函数，到 RSA 造钥、Diffie-Hellman、中间人与椭圆曲线</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>对称密码有个死结：双方必须共享同一把钥匙。可在公开的互联网上，第一把钥匙怎么送过去？</p>
+        <p>公钥密码把锁和钥匙分开：加密用公开的锁，只有主人手里有钥匙。</p>
+        <p>RSA 和 Diffie-Hellman，是这套想法的两块基石。</p>
+        <p>核心工具是单向函数：正向算很容易，反推却极难。</p>
+        <p>再加一个陷门：握着某个秘密，反推就变容易。这样的函数，叫陷门单向函数。</p>
+        <p>于是加密用公钥、解密用私钥；反过来用私钥签名、公钥验证，就是数字签名。</p>
+        <p>先把工具备齐：模运算把数字圈在零到 n 减一之间。</p>
+        <p>欧拉定理说，a 的 φ(n) 次方模 n 等于一，只要 a 与 n 互素。</p>
+        <p>还有模逆：扩展欧几里得算法能快速算出 e 的逆 d，满足 e 乘 d 模 φ(n) 等于一。</p>
+        <p>RSA 的第一步是造一对大素数 p 和 q，乘起来得到 n，φ(n) 就是 p 减一乘 q 减一。</p>
+        <p>选一个与 φ(n) 互素的 e 当公钥指数，常用六五五三七。</p>
+        <p>再用模逆求出 d：公钥是 n 和 e，私钥是 d，p、q 用完就销毁。</p>
+        <p>加密就是 C 等于 M 的 e 次方模 n，明文要先编码成小于 n 的数。</p>
+        <p>解密算 C 的 d 次方：指数变成 e 乘 d，等于 k 倍的 φ(n) 加一。</p>
+        <p>欧拉定理把幂次抹掉，剩下 M 自己，加密解密的闭环就合上了。</p>
+        <p>安全性的根，是整数分解难：手上只有 n，要拆出 p 和 q；n 现在至少两千零四十八位。</p>
+        <p>但参数用错就前功尽弃：p、q 挨太近，平方差几步就拆开。</p>
+        <p>两人共用 n、或小 e 广播同一个明文，也能被扩展欧几里得和中国剩余定理直接解出。</p>
+        <p>课本 RSA 还有个毛病：同一个明文永远得到同一个密文，选择明文一查便知。</p>
+        <p>OAEP 用随机数做填充和两轮混淆，把加密随机化。</p>
+        <p>实现细节也在攻击面里：平方乘的时序差、素性测试出错，都会泄露私钥。</p>
+        <p>另一条路是 Diffie-Hellman：不加密，直接协商一把共享钥匙。</p>
+        <p>公开大素数 p 和原根 g，双方各选私钥，交换 g 的幂。</p>
+        <p>各自再取一次幂，殊途同归得到同一个值；窃听者只有 g 的幂，离散对数算不动。</p>
+        <p>DH 有一个前提：你交换的公钥，真的是对方的。</p>
+        <p>中间人可以分别和两边各谈一把钥匙，转发时全都看得见。</p>
+        <p>没有认证，再漂亮的数学也守不住；所以签名和证书，是公钥体系的一半。</p>
+        <p>现在的主力是椭圆曲线：曲线上的点能做加法，凑成一个群。</p>
+        <p>算 k 倍的 P 很快，从 kP 反推 k 却极难，这就是椭圆曲线离散对数。</p>
+        <p>同样安全强度，ECC 的钥匙短得多：二百五十六位约等于 RSA 三千位，SM2 就建在这上面。</p>
+        <p>这一集：公钥把锁和钥匙分开；RSA 靠大整数分解，DH 靠离散对数，ECC 用更短的钥匙；但没有认证，中间人就能拆开一切。</p>
+        <p>下一集是数字签名：怎么让公钥真正属于某个人，又怎么证明一条消息确实出自他手。</p>
+      </details>
+    </figure>
+
+    <p>上一集的分组密码解决了“怎么把数据搅乱”，但没解决“钥匙怎么送过去”。公钥密码的出发点是一个不对称：有些事情<strong>正着做容易、反着做极难</strong>。这一集围绕这个不对称，把 RSA、Diffie-Hellman 和椭圆曲线讲成一条线，最后落到一个工程结论：公钥体系的一半是数学，另一半是认证。</p>
+
+    <h2 id="trapdoor">0. 陷门单向函数</h2>
+
+    <p>公钥密码的地基是<strong>单向函数</strong>：正向计算容易，反推极难。再往上一层是<strong>陷门单向函数</strong>：握着某个秘密（陷门），反推也变得可行。于是钥匙被拆成两半：</p>
+
+    <ul>
+      <li><strong>公钥</strong>（锁）：可以公开给任何人，只负责“正向”操作；</li>
+      <li><strong>私钥</strong>（钥匙）：只有主人持有，负责“反向”操作。</li>
+    </ul>
+
+    <p>同一个不对称还能反着用：用私钥签名、用公钥验证，就是<strong>数字签名</strong>——这一点留到下一集。</p>
+
+    <h2 id="tools">1. 数论三件套</h2>
+
+    <p>RSA 只需要三件工具。第一是<strong>模运算</strong>，把结果圈在 $0$ 到 $n-1$ 之间：</p>
+
+    <p>$$a\equiv b \pmod n .$$</p>
+
+    <p>第二是<strong>欧拉定理</strong>：只要 $a$ 与 $n$ 互素，</p>
+
+    <p>$$a^{\varphi(n)}\equiv 1 \pmod n,$$</p>
+
+    <p>其中 $\varphi(n)$ 是不超过 $n$ 且与 $n$ 互素的数的个数；对 RSA 用的两个素数乘积，$\varphi(n)=(p-1)(q-1)$。第三是<strong>模逆</strong>：扩展欧几里得算法能快速求出 $e$ 的逆 $d$，满足</p>
+
+    <p>$$e\,d\equiv 1 \pmod{\varphi(n)} .$$</p>
+
+    <p>这三条合起来，就是整个 RSA 的骨架。</p>
+
+    <h2 id="keygen">2. RSA 造钥</h2>
+
+    <ol>
+      <li>造一对大素数 $p$、$q$（各上千位），算 $n=pq$ 与 $\varphi(n)=(p-1)(q-1)$；</li>
+      <li>选与 $\varphi(n)$ 互素的 $e$ 作公钥指数，常用 $65537$；</li>
+      <li>用扩展欧几里得求 $d=e^{-1}\bmod \varphi(n)$；</li>
+      <li>公钥是 $(n,e)$，私钥是 $d$；<strong>$p$、$q$ 用完即销毁</strong>。</li>
+    </ol>
+
+    <p>注意公开的只有 $n$：$p$、$q$ 一旦泄露，$\varphi(n)$ 就泄露，$d$ 随之泄露——整把锁作废。</p>
+
+    <h2 id="crypto">3. 加解密闭环</h2>
+
+    <p>把明文编码成小于 $n$ 的整数 $M$，加密与解密是两次模幂：</p>
+
+    <p>$$C=M^{e}\bmod n,\qquad M=C^{d}\bmod n .$$</p>
+
+    <p>为什么能还原？把两个指数乘起来：</p>
+
+    <p>$$C^{d}=M^{ed}=M^{k\varphi(n)+1}\equiv M \pmod n ,$$</p>
+
+    <p>这里用了 $ed=1+k\varphi(n)$ 和欧拉定理——幂次里的 $k\varphi(n)$ 被“抹掉”，只剩 $M$ 自己。加密谁都会（公钥公开），解密只有掌握 $d$ 的人做得到，闭环成立。</p>
+
+    <h2 id="security">4. 安全 = 分解难</h2>
+
+    <p>攻击者手里只有 $(n,e)$。想算出 $d$，通常要先知道 $\varphi(n)$，也就等价于<strong>把 $n$ 分解成 $p\cdot q$</strong>——这是公认的困难问题，实践中 $n$ 至少取 $2048$ 位。RSA 的安全性，就押在这一步上。</p>
+
+    <p>但即使大数分解还牢靠，<strong>参数用错就前功尽弃</strong>：</p>
+
+    <ul>
+      <li>$p$、$q$ 挨得太近：$n$ 附近的平方差几步就能拆开；</li>
+      <li>两人共用同一个 $n$：各自知道一个 $d$，就能互相反推出对方的私钥；</li>
+      <li>小 $e$ 广播：同一个明文发给多人，中国剩余定理直接开根。</li>
+    </ul>
+
+    <p>数学没错，错在用法。</p>
+
+    <h2 id="oaep">5. 填充与侧信道</h2>
+
+    <p>课本 RSA 是<strong>确定性</strong>的：同一个明文永远得到同一个密文，攻击者拿两个明文一试就能比对出来。工程解是 <strong>OAEP</strong>：先拼接随机数，做两轮哈希混淆再加密，让同一个明文每次得到不同密文，把“选择明文”这条路堵死。</p>
+
+    <p>实现细节同样在攻击面里：平方乘算法的<strong>时序差</strong>能泄露私钥比特，<strong>素性测试</strong>出错会造出“合数密钥”。教科书 RSA 单独用，是不够的。</p>
+
+    <h2 id="dh">6. Diffie-Hellman：各取一次幂</h2>
+
+    <p>DH 不加密，目标是<strong>协商一把共享钥匙</strong>。公开大素数 $p$ 和原根 $g$：</p>
+
+    <p>$$A=g^{a}\bmod p,\qquad B=g^{b}\bmod p,$$</p>
+
+    <p>双方交换 $A$、$B$，各自再取一次幂：</p>
+
+    <p>$$B^{a}=g^{ab}=A^{b} \pmod p .$$</p>
+
+    <p>殊途同归得到同一个 $K=g^{ab}$。窃听者只有 $g$、$p$、$g^a$、$g^b$，要算出 $a$ 或 $b$，就是解<strong>离散对数</strong>——在合适的大素数下算不动。妙处在于：<strong>钥匙从头到尾没有被传输过</strong>。</p>
+
+    <h2 id="mitm">7. 中间人与认证缺口</h2>
+
+    <p>DH 有一个致命前提：你交换的公钥，真的是对方的。中间人可以分别和甲乙各谈一把钥匙，转发消息时全部看得见——<strong>没有认证，再漂亮的数学也守不住</strong>。这正是签名与证书存在的原因：证书把公钥和身份绑定，签名证明消息确实出自某人之手。公钥体系的一半，在这里。</p>
+
+    <h2 id="ecc">8. 椭圆曲线</h2>
+
+    <p>现在的主力是椭圆曲线。曲线上的点可以“相加”：过 $P$、$Q$ 作直线交曲线于第三点 $R$，关于 $x$ 轴反射，得到 $P+Q$——这些点连同加法构成一个<strong>群</strong>。</p>
+
+    <p>向量子乘法 $kP$（重复加 $k$ 次）可以用“平方乘”快速算出；反过来，已知 $P$、$kP$ 反推 $k$，就是<strong>椭圆曲线离散对数</strong>，目前没有快速算法。因此同样安全强度下钥匙短得多：</p>
+
+    <p>$$\text{256 位 ECC}\;\approx\;\text{3072 位 RSA}.$$</p>
+
+    <p>国内的 <strong>SM2</strong> 就建立在椭圆曲线上；移动端、TLS、区块链大量使用 ECC，就是为了省带宽和省算力。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集：公钥把锁和钥匙分开；RSA 用两大素数造出 $(n,e)$ 与 $d$，安全押在整数分解，参数误用会全盘皆输；课本 RSA 要靠 OAEP 随机化、要防侧信道；DH 不传钥匙、各自算出 $g^{ab}$，但缺认证就被中间人拆开；ECC 用 256 位达到 3072 位 RSA 的强度。下一集是数字签名：怎么让公钥真正属于某个人，又怎么证明一条消息确实出自他手。</p>
+</main>
