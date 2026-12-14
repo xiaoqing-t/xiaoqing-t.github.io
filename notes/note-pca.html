@@ -1,0 +1,226 @@
+<!--note-page
+{"pageTitle": "PCA：把高维数据压到最亮的方向 · 学习笔记", "pageDescription": "一张 100×100 的照片就是一万维，但相邻像素高度相关，数据其实压在一张薄纸上。PCA 找一条方向 w，让每个点到投影的平方误差最小；展开后等价于最大化投影方差，拉格朗日一阶条件给出 Cw=λw——答案就是协方差矩阵最大特征向量。多维权衡看特征值占比，计算走 SVD，应用从特征脸到可视化；概率视角下它是 σ→0 的概率 PCA，因子分析则是各向异性噪声的版本。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 2 集</p>
+    <h1>PCA：把高维数据压到最亮的方向</h1>
+
+    <blockquote>
+      一张 $100\times100$ 的照片就是一万维；但相邻像素几乎一样，数据其实挤在一张薄薄的纸上。PCA（主成分分析）就是找这张纸：<strong>投影误差最小的那个方向，等价于投影后方差最大的方向</strong>，而它在数学上恰好是协方差矩阵<strong>最大的特征向量</strong>。这一集从这一条主线出发，说到维数怎么选、计算怎么做、以及它背后的概率生成视角。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/pca-poster.jpg">
+        <source src="media/pca-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/pca-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/pca-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 30 秒 · 有口播和字幕：从投影误差到特征方程，再到 SVD、特征脸与概率 PCA</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>一张一百乘一百的人脸照片，摊开就是一万个数字，一万维。</p>
+        <p>但相邻的像素几乎一样，这些数字其实挤在一张薄薄的纸上。找出这张纸，就是主成分分析，PCA。</p>
+        <p>它是机器学习里最老的降维工具，从人脸识别到数据可视化都绕不开。</p>
+        <p>先把数据写成点：每个样本是 n 维向量 x，把均值移到原点。</p>
+        <p>降维，就是找一条过原点的单位方向 w。每个点在这条轴上的坐标，用 x 转置乘 w 算出来。</p>
+        <p>用 y 乘 w 去近似原来的 x，剩下的差距，就是被丢掉的误差。</p>
+        <p>好坏用均方误差衡量：每个点到它投影点的距离平方，全部加起来，记住 J。</p>
+        <p>把式子展开会看到一个漂亮的化简：J 等于样本总能量，减去投影后的能量。</p>
+        <p>总能量是固定的，所以让误差最小，等价于让投影后的能量最大，也就是方差最大。</p>
+        <p>记样本的协方差矩阵为 C。要最大化的目标，就是 w 转置乘 C 乘 w，约束是 w 长度为一。</p>
+        <p>用拉格朗日乘子，求导令它为零，得到 C 乘 w 等于 λ 乘 w：w 必须是 C 的特征向量。</p>
+        <p>把方程代回目标，值正好是 λ。所以答案很直接：取最大特征值对应的那个特征向量。</p>
+        <p>几何上很好记：协方差矩阵的等高线，是一族椭圆。</p>
+        <p>椭圆拉得越长的方向，方差越大；最长的那根轴，正是最大特征向量的方向。</p>
+        <p>第一个主成分找最长轴；第二个，在与它垂直的方向里，继续找最长的。</p>
+        <p>降到 m 维，就把前 m 个特征向量排成矩阵 W，投影坐标是 W 转置乘 x。</p>
+        <p>被丢掉的是后面 n 减 m 个方向，重建误差，正好等于丢掉的特征值之和。</p>
+        <p>保留多少信息，看特征值的占比；一般保留百分之九十以上方差的那几个方向。</p>
+        <p>真正计算并不解特征方程：对数据矩阵做奇异值分解，X 等于 U 乘 Σ 乘 V 转置。</p>
+        <p>V 的每一列就是主方向，Σ 对角元的平方，就是特征值。</p>
+        <p>数据很大时用幂迭代，只求前几个主成分，不必把整个协方差矩阵算出来。</p>
+        <p>经典应用是人脸：每张脸减去平均脸再做 PCA，得到的基，叫特征脸。</p>
+        <p>同一个人不同的照片，投影坐标离得很近；降维之后，识别反而更稳。</p>
+        <p>手写数字降到二维画出来，十个类别，常常自己就排开了。</p>
+        <p>换个生成视角：先让低维隐变量 z 取标准正态，乘上矩阵 A，再加上高斯噪声，就生成 x。</p>
+        <p>这叫概率 PCA；噪声各向同性时，最大似然解的主子空间，和 PCA 完全重合。</p>
+        <p>让噪声在各个方向不同，就叫因子分析，能多抓几个方向上的结构。</p>
+        <p>动手之前先标准化：方差大的特征会霸占主成分，量纲不同，一定要先除以标准差。</p>
+        <p>选几个维度看碎石图：曲线拐弯的地方，通常就是合适的截断点。</p>
+        <p>记住 PCA 只找线性子空间；数据如果躺在弯曲的流形上，得换非线性的方法。</p>
+        <p>这一集：PCA 找投影误差最小、方差最大的方向；答案就是协方差矩阵最大的特征向量；维数权衡看特征值占比；计算靠 SVD。</p>
+        <p>降维从来不是免费的：丢掉的维度，就是丢掉的细节；留多少，是一条要自己选的曲线。</p>
+      </details>
+    </figure>
+
+    <p>降维是机器学习里最常见的前处理：数据长得比样本还“宽”，模型算不动，可视化也画不出。PCA 是最老、也最常用的一块砖。它的推导不长，但每一环都值得写清楚——因为它把一个“找方向”的几何问题，变成了一个标准代数问题。</p>
+
+    <h2 id="model">0. 建模：样本、均值与方向</h2>
+
+    <p>数据是 $N$ 个样本，每个是 $n$ 维向量 $x_t\in\mathbb{R}^n$。降维前先把均值移到原点（可视化时相当于把散点云平移到坐标原点）。要找的是一条过原点的<strong>单位方向</strong> $w\in\mathbb{R}^n$，$\lVert w\rVert=1$。每个点在这条轴上的坐标是投影长度</p>
+
+    <p>$$y_t=x_t^{\top}w,$$</p>
+
+    <p>用 $y_t w$ 近似 $x_t$：它是 $x_t$ 在这条轴上的投影点。剩下的差距 $e_t=x_t-y_tw$ 垂直于 $w$，是投影时被丢掉的部分。</p>
+
+    <h2 id="loss">1. 目标：均方误差最小</h2>
+
+    <p>“方向好不好”用所有点的<strong>平方投影误差</strong>衡量：</p>
+
+    <p>$$J(w)=\sum_{t=1}^{N}\Big\lVert x_t-(x_t^{\top}w)\,w\Big\rVert^2.$$</p>
+
+    <p>因为 $\lVert w\rVert=1$，展开后交叉项消失，得到</p>
+
+    <p>$$J(w)=\sum_t\lVert x_t\rVert^2-\sum_t(x_t^{\top}w)^2.$$</p>
+
+    <p>第一项是数据的<strong>总能量</strong>，与 $w$ 无关；第二项是<strong>投影后的能量</strong>。所以“误差最小”等价于“投影能量最大”，也就是<strong>方差最大</strong>——这就是 PCA 的两个等价说法。</p>
+
+    <h2 id="opt">2. 拉格朗日：答案在特征向量里</h2>
+
+    <p>记样本协方差矩阵 $C=\tfrac1N\sum_t x_tx_t^{\top}$（均值为零后）。目标是</p>
+
+    <p>$$\max_{w}\ w^{\top}Cw\quad\text{s.t.}\quad w^{\top}w=1.$$</p>
+
+    <p>写拉格朗日函数 $\mathcal{L}=w^{\top}Cw-\lambda(w^{\top}w-1)$，对 $w$ 求导令其为零：</p>
+
+    <p>$$\nabla_w\mathcal{L}=0\ \Longrightarrow\ Cw=\lambda w.$$</p>
+
+    <p>这正是<strong>特征方程</strong>：$w$ 必须是 $C$ 的特征向量。把方程代回目标，$w^{\top}Cw=\lambda w^{\top}w=\lambda$。于是最优解是<strong>最大特征值 $\lambda_1$ 对应的特征向量 $w_1$</strong>，投影方差正好等于 $\lambda_1$。</p>
+
+    <h2 id="geom">3. 几何：椭圆的长轴</h2>
+
+    <p>协方差矩阵的等高线 $x^{\top}C^{-1}x=\text{const}$ 是一族椭圆：沿特征向量方向半轴长为 $\sqrt{\lambda_i}$。方差越大的方向椭圆拉得越长。<strong>第一主成分 = 最长轴</strong>；第二主成分在与它垂直的方向里继续取最长——由于 $C$ 对称，不同特征值的特征向量自动正交。</p>
+
+    <h2 id="multi">4. 多维：保留与丢弃</h2>
+
+    <p>降到 $m$ 维时，把前 $m$ 个特征向量排成矩阵 $W=[w_1\ \cdots\ w_m]\in\mathbb{R}^{n\times m}$，投影坐标是 $y=W^{\top}x$，重建是 $Wy$。被丢掉的是后 $n-m$ 个方向，<strong>重建误差恰好等于丢掉的特征值之和</strong>：</p>
+
+    <p>$$\text{error}=\sum_{i=m+1}^{n}\lambda_i,\qquad
+    \text{保留比例}=\frac{\sum_{i=1}^{m}\lambda_i}{\sum_{i=1}^{n}\lambda_i}.$$</p>
+
+    <p>工程里常说“保留 90% 或 95% 的方差”，指的就是这个比例。注意选的是<strong>占比</strong>，不是个数：特征值陡不陡，决定了几个维度就够。</p>
+
+    <h2 id="compute">5. 计算：SVD 与幂迭代</h2>
+
+    <p>实际计算不会真的解特征方程。对中心化后的数据矩阵 $X\in\mathbb{R}^{n\times N}$ 做<strong>奇异值分解</strong>：</p>
+
+    <p>$$X=U\Sigma V^{\top}.$$</p>
+
+    <p>$V$ 的列就是主方向（右奇异向量），$\Sigma$ 对角元的平方正比于特征值；与 $C$ 的特征分解完全一致，但数值上更稳，也不必显式构造 $n\times n$ 的协方差矩阵。数据很大时用<strong>幂迭代</strong>（或 Lanczos 类方法）只求前几个主方向，成本进一步下降。</p>
+
+    <h2 id="example">6. 应用：特征脸与可视化</h2>
+
+    <p>经典例子是<strong>特征脸</strong>（eigenfaces）：人脸图片减去平均脸，再做 PCA，得到的基向量长得像一张张“平均的鬼脸”。同一个人的不同照片，投影坐标天然靠近，识别在低维空间里反而更稳。同样地，高维数据降到二维画散点，类别常常自己就分开了——这是最直观的“降维有用”。</p>
+
+    <h2 id="prob">7. 概率视角：PPCA 与因子分析</h2>
+
+    <p>换个生成式的讲法：让低维隐变量 $z\sim\mathcal{N}(0,I)$ 先取标准正态，再线性升维并加噪声，生成观测 $x$：</p>
+
+    <p>$$x=Az+\mu+\varepsilon,\qquad \varepsilon\sim\mathcal{N}(0,\sigma^2I).$$</p>
+
+    <p>这就是<strong>概率 PCA</strong>。当噪声各向同性（$\sigma^2I$）时，最大似然解的主子空间与 PCA 完全重合，$\sigma\to0$ 时收敛到硬投影。把噪声放宽成各方向不同（$\varepsilon\sim\mathcal{N}(0,\Psi)$），就是<strong>因子分析</strong>（factor analysis）：它允许每个维度有自己的噪声，能多抓几个方向上的结构，也是很多潜变量模型的基础。</p>
+
+    <h2 id="practice">8. 动手前的三件事</h2>
+
+    <ul>
+      <li><strong>先标准化</strong>：PCA 对尺度敏感。量纲不同（比如身高和收入）时，方差大的特征会自动霸占第一主成分，所以要先除以标准差（或做 $z$-score）。</li>
+      <li><strong>用碎石图选维</strong>：把特征值从大到小画出来，曲线“拐弯”的地方通常是合适的截断点；也可以直接按累计方差比例（如 90%）截断。</li>
+      <li><strong>记住它是线性的</strong>：PCA 只找线性子空间。数据如果躺在弯曲的流形上（如瑞士卷），投影会把它压扁；这种情况要换核 PCA、自编码器等非线性方法。</li>
+    </ul>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集的主线一句话：<strong>投影误差最小 = 投影方差最大 = 协方差矩阵最大特征向量</strong>。多维权衡看特征值占比；计算走 SVD（大数据用幂迭代）；应用从特征脸到数据可视化；概率视角下它是 $\sigma\to0$ 的概率 PCA，因子分析是它的各向异性噪声版本。</p>
+
+    <p>降维从来不是免费的：丢掉的维度，就是丢掉的细节；留多少，是一条要自己选的曲线。</p>
+</main>
