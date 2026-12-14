@@ -1,0 +1,231 @@
+<!--note-page
+{"pageTitle": "古典密码与密码分析：字母会露馅 · 学习笔记", "pageDescription": "凯撒移位只有 26 个密钥，穷举就破；单表代换密钥空间涨到 26!，却把字母频率原封不动带进密文，一段长文本对个表就能还原。维吉尼亚用周期把频率摊平，但重复片段的间隔与重合指数会暴露周期；Playfair 与 Hill 的分组代换输在线性；一次一密在理论上完善保密，却卡在密钥分发与复用。古典密码的教训催生了现代分组密码：混淆、扩散、多轮叠加。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">密码学与信息安全基础 · 第 1 集</p>
+    <h1>古典密码与密码分析：字母会露馅</h1>
+
+    <blockquote>
+      “把每个字母往后挪三位”听起来是个秘密，但一段足够长的密文里，字母出现的次数会把秘密原样带出来。<strong>频率是古典密码的克星</strong>：单表代换把 26 个字母重新编号，却改不了骨架；维吉尼亚用周期把频率摊平，又被重复片段与重合指数看穿；一次一密在理论上无懈可击，却卡在密钥管理。这一集从凯撒讲到一次一密，把“字母时代”的攻防走完。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/cipher-poster.jpg">
+        <source src="media/cipher-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/cipher-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/cipher-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 5 秒 · 有口播和字幕：从凯撒与频率分析，到维吉尼亚、重合指数、分组代换与一次一密</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>把每个字母往后挪三个，A 变 D，B 变 E，这是凯撒用过的密码。</p>
+        <p>听起来很安全，但把一段长密文里字母出现的次数画出来，形状和英语几乎一样。</p>
+        <p>古典密码的破绽，就藏在这张频率表里。</p>
+        <p>先把密码系统写清楚：明文空间、密文空间、密钥空间，加密解密互为逆运算。</p>
+        <p>柯克霍夫原则：算法全部公开，只有密钥保密，安全性只押在钥匙上。</p>
+        <p>攻击者拿到的信息越多，攻击越强：只知道密文、已知明文、选择明文、选择密文。</p>
+        <p>移位密码就是凯撒的推广：密钥 k 决定挪几位，总共只有二十六个密钥。</p>
+        <p>密钥空间太小，穷举攻击二十五次就破。</p>
+        <p>就算换成任意一张字母替换表，问题也没解决：每个字母还是被换成固定的另一个。</p>
+        <p>单表代换的密钥空间一下涨到二十六的阶乘，大约四乘十的二十六次方，看起来没法穷举。</p>
+        <p>但它只是把字母重新编号，字母之间的频率关系原封不动。</p>
+        <p>英语里 E、T、A 出现最多，Z、Q、X 最少；密文里的高频字母，大概率对应它们。</p>
+        <p>频率分析就是做一次对照：把密文的字母频次从高到低排，和自然语言对齐。</p>
+        <p>再借助双字母和三字母组合，比如 th、he、ing，逐个确认候选。</p>
+        <p>一段足够长的单表代换密文，几乎必然被还原。</p>
+        <p>维吉尼亚密码换了思路：不是一个表，而是一排表，第几个字母就用第几行。</p>
+        <p>密钥是一个词，循环使用；同一个明文字母，按位置落到不同的行，密文就不一样了。</p>
+        <p>频率被摊平，直接数频次不再好用。</p>
+        <p>但周期总会留下痕迹：相同片段重复出现，间隔的最大公约数往往就是周期。</p>
+        <p>还有个更硬的工具：按假定的周期切开，算每一组的重合指数。</p>
+        <p>周期正确时接近零点零六五，错了会掉到零点零三八，一目了然。</p>
+        <p>分组代换走另一条路：Playfair 一次处理两个字母，Hill 把字母变成向量做线性变换。</p>
+        <p>可惜线性关系是死穴：已知几组明文密文，解一个矩阵方程就能把密钥算出来。</p>
+        <p>所以它们都挡不住密码分析。</p>
+        <p>理论上无懈可击的是这一种：一次一密。</p>
+        <p>密钥和消息等长、均匀随机、只用一次，密文和明文在概率上完全独立。</p>
+        <p>但密钥怎么送、怎么存？一旦复用，两段密文一异或，密钥抵消，明文就露出来了。</p>
+        <p>古典密码的教训其实很现代：混淆和扩散要一起做。</p>
+        <p>单表代换只有混淆；置换只打乱位置；把两者叠加，再重复很多轮，就是现代分组密码的骨架。</p>
+        <p>DES 和 AES 的轮函数，就是这条思路的工业化版本。</p>
+        <p>这一集：古典密码输在频率；维吉尼亚用周期拖延，还是被重合指数看穿；一次一密理论上完美，却卡在密钥管理。</p>
+        <p>下一集进对称密码：Feistel 结构和 AES，看现代算法怎么用轮次把统计规律彻底搅碎。</p>
+      </details>
+    </figure>
+
+    <p>密码学这门课从“定义安全”开始，但真正让直觉落地的，是这一章：一堆手工密码，一个接一个被频率和线性关系拆掉。把它们串起来看，古典时代的失败方式其实只有两种——<strong>统计规律没抹平</strong>，或者<strong>代数结构没藏住</strong>。理解这一点，再看 DES 和 AES 的轮函数，才知道每一层都在防什么。</p>
+
+    <h2 id="model">0. 密码系统与柯克霍夫原则</h2>
+
+    <p>一个密码系统写清楚五个对象：明文空间 $\mathcal{M}$、密文空间 $\mathcal{C}$、密钥空间 $\mathcal{K}$，以及一对互逆的变换</p>
+
+    <p>$$C=E(M,K),\qquad M=D(C,K).$$</p>
+
+    <p><strong>柯克霍夫原则</strong>（Kerckhoffs）：算法本身公开，安全性完全取决于密钥。这条原则今天仍是标准——开放算法接受全世界的审查，只有钥匙是不公开的。攻击模型按攻击者掌握的信息分档：唯密文、已知明文、选择明文、选择密文，越往后越强，设计时按最强的那档来防。</p>
+
+    <h2 id="shift">1. 移位密码：二十六个密钥</h2>
+
+    <p>凯撒密码是移位 $\mathcal{C}$ 的一个特例：</p>
+
+    <p>$$C=(M+k)\bmod 26,\qquad k\in\{0,\dots,25\}.$$</p>
+
+    <p>密钥空间只有 26 个，<strong>穷举攻击</strong>：把每个 $k$ 都试一遍，凭可读性挑出正确的那个，最多 25 次。密钥空间过小，是它唯一的死因。</p>
+
+    <h2 id="subst">2. 单表代换：频率守恒</h2>
+
+    <p>把字母任意重排成一张替换表，密钥空间瞬间变成 $26!\approx 4\times10^{26}$，穷举不再可行。但每个明文字母仍固定映射到一个密文字母，于是<strong>频率关系原封不动</strong>：自然语言里 E、T、A、O、I、N 高频，Z、Q、X 低频，密文里的高频字母大概率就是它们。</p>
+
+    <p><strong>频率分析</strong>的操作：统计密文字母频次并排序，与语言的频率表对齐；再用双字母（th、he）、三字母（ing）组合确认候选；逐步替换、回读、修正。一段足够长的密文几乎必然被还原——这是所有单表代换的共同死穴。</p>
+
+    <h2 id="vigenere">3. 维吉尼亚：一排表</h2>
+
+    <p>多表代换把“一张表”换成“一排表”：第 $i$ 个字母用一个循环密钥的第 $i\bmod r$ 个字母决定移几位，</p>
+
+    <p>$$C_i=(M_i+K_{i\bmod r})\bmod 26.$$</p>
+
+    <p>同一个明文字母，出现在不同位置会落到不同的行，密文不同，<strong>频率被摊平</strong>。单看整段密文的直方图，它接近均匀分布，直接数频次不再好用。</p>
+
+    <h2 id="kasiski">4. 破维吉尼亚：重复片段与重合指数</h2>
+
+    <p>周期总会留下痕迹。两种经典工具：</p>
+
+    <ul>
+      <li><strong>Kasiski 检验</strong>：相同的密文片段重复出现，说明对应的明文片段也重复，且间隔是周期 $r$ 的倍数。取多个间隔的最大公约数，往往就是 $r$。</li>
+      <li><strong>重合指数</strong>（index of coincidence）：按假定的 $r$ 把密文切成 $r$ 组，每组内统计字母分布，</li>
+    </ul>
+
+    <p>$$\mathrm{IC}=\frac{\sum_i n_i(n_i-1)}{N(N-1)}.$$</p>
+
+    <p>自然语言的 IC 约为 $0.065$，均匀随机约为 $0.038$。周期正确时每组都接近前者；猜错时掉到后者。确定周期之后，每一组都是普通的单表代换，回到频率分析即可。</p>
+
+    <h2 id="block">5. 分组代换：Playfair 与 Hill</h2>
+
+    <p>另一条路是<strong>一次处理一组字母</strong>。Playfair 用 5×5 方阵，把明文切成双字母，按“同行右移、同列下移、否则取矩形另两角”的规则替换，破坏了单字母频率；但双字母组合仍有统计规律。</p>
+
+    <p>Hill 更彻底：把字母变成向量，用矩阵乘</p>
+
+    <p>$$\vec{c}=W\,\vec{m}\bmod 26.$$</p>
+
+    <p>它的问题是<strong>线性</strong>：已知几组明文—密文对，就得到矩阵方程 $C=WP$，只要 $P$ 可逆，直接解出 $W=C\,P^{-1}$。线性结构藏不住密钥，所以 Hill 挡不住已知明文攻击。</p>
+
+    <h2 id="otp">6. 一次一密：完善保密与代价</h2>
+
+    <p>一次一密（one-time pad）在理论上做到了完美：密钥与消息等长、均匀随机、且只用一次，</p>
+
+    <p>$$C=M\oplus K,\qquad H(M\mid C)=H(M).$$</p>
+
+    <p>密文不提供任何关于明文的信息——这叫<strong>完善保密</strong>。但三个条件缺一不可：密钥必须真随机、必须保密分发、必须不重复。一旦复用密钥，两段密文相减（异或）密钥就抵消：</p>
+
+    <p>$$C_1\oplus C_2=M_1\oplus M_2,$$</p>
+
+    <p>知道一段明文就能还原另一段。所以一次一密的理论地位极高，工程地位很低：和消息一样长的钥匙，怎么送、怎么存，本身就是密码学最难的题。</p>
+
+    <h2 id="lesson">7. 古典的教训很现代</h2>
+
+    <table>
+      <thead><tr><th>方案</th><th>输给</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>移位</td><td>穷举</td><td>密钥空间 26</td></tr>
+        <tr><td>单表代换</td><td>频率分析</td><td>字母频率不变</td></tr>
+        <tr><td>维吉尼亚</td><td>Kasiski / 重合指数</td><td>周期可测</td></tr>
+        <tr><td>Playfair / Hill</td><td>已知明文</td><td>双字母规律 / 线性可解</td></tr>
+        <tr><td>一次一密</td><td>密钥管理</td><td>分发与复用</td></tr>
+      </tbody>
+    </table>
+
+    <p>现代分组密码的骨架，正是把古典时代两种“半对的思路”合起来：<strong>混淆</strong>（代换，让输出难猜）+ <strong>扩散</strong>（置换，让一位影响全局），再<strong>重复很多轮</strong>把统计规律彻底打散。DES 的 Feistel 结构和 AES 的轮函数，都是这条思路的工业化版本。</p>
+
+    <h2 id="summary">8. 小结</h2>
+
+    <p>这一集：古典密码输在频率；维吉尼亚用周期拖延，还是被重合指数看穿；分组代换输在线性；一次一密理论上完美，却卡在密钥管理。下一集进对称密码：Feistel 结构、DES 与 AES，看现代算法怎么用轮次把统计规律搅碎。</p>
+</main>

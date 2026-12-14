@@ -70,6 +70,7 @@ BOOK_LABELS = {
     "nlp": "NATURAL LANGUAGE PROCESSING",
     "theory": "COMPUTING THEORY",
     "economics": "COMPUTATIONAL ECONOMICS",
+    "crypto": "CRYPTOGRAPHY",
 }
 
 CLOSING = set("，。：、；！？）」』】%")
