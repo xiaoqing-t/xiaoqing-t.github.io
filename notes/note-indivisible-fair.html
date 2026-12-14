@@ -1,0 +1,227 @@
+<!--note-page
+{"pageTitle": "不可分割物品的公平分配：不能切的时候怎么分 · 学习笔记", "pageDescription": "蛋糕可以切，奖杯、车位、名额不能。把 m 件物品分给 n 个人、每人每件一个可加估值：比例公平与无嫉妒都可能无解。EF1 把要求降到“拿走一件就不嫉妒”，轮转法与嫉妒图都能保证它；MNW 同时给出 EF1 与帕累托最优但两人即 NP 难；DSIC 与 EF1/PROP1/MMS 不可兼得；MMS 是更实际的下界却不总兑现；EFX 更严，也更难。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">计算经济学 · 第 11 集</p>
+    <h1>不可分割物品的公平分配：不能切的时候怎么分</h1>
+
+    <blockquote>
+      上一集把蛋糕切得很细，这一集转向不能切的东西：奖杯、车位、课程名额、广告位。比例公平与无嫉妒在这里都可能直接失效，于是公平被降一档：拿掉一件就不嫉妒，叫 <strong>EF1</strong>。轮转法和嫉妒图都能保证它；纳什福利更漂亮但 NP 难；诚实（DSIC）与这些公平保证不可兼得；MMS 是更贴近应用的下界，也不总兑现。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/items-poster.jpg">
+        <source src="media/items-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/items-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/items-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 50 秒 · 有口播和字幕：从比例与无嫉妒的失效，到 EF1、轮转法、嫉妒图、MNW、DSIC 冲突与 MMS</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>上一集把蛋糕切得很细；可现实里很多东西不能切：奖杯只有一座，车位只有一个，课程名额就那么多。</p>
+        <p>不能切的物品怎么分？这一集给一套新工具，也揭示一个新矛盾：公平和说真话，往往不能同时要。</p>
+        <p>把问题写成：m 件物品，分给 n 个人。每个人对每件物品有一个非负估值，互不相同；假设线性可加，拿到一个包，价值就是里面物品估值之和。</p>
+        <p>分配就是每人一个包，物品不能重复，允许有人空手。公平仍然用每个人自己的尺子量。</p>
+        <p>先试老标准。比例公平要求每人至少拿到自己眼里总值的 n 分之一；两件物品分给三个人，怎么分都有人空手。</p>
+        <p>无嫉妒更别提：只要有人空手、别人手里有他想要的东西，他立刻嫉妒。东西不可分割，公平的起点就崩了。</p>
+        <p>于是换一种问法：不要求完全不嫉妒，只要求拿走一件就不嫉妒，这叫 EF1。</p>
+        <p>在可加估值下，它等价于：从嫉妒对象那里拿走最值钱的一件，我就不眼红了。</p>
+        <p>更强的版本叫 EFX：拿走任何一件都不嫉妒。EF1 更容易做到，EFX 更讲道理，但更难找。</p>
+        <p>最简单的 EF1 算法是轮转挑选：每人轮流拿走自己最想要的一件，直到分完。</p>
+        <p>为什么满足 EF1？如果我在某人后面挑，把对方第一轮拿走的那件抛开，我每一轮都在挑剩下的最优，不会比他差。</p>
+        <p>但轮转不是帕累托最优，也可能被操纵：先放掉没人抢的，去拿真正抢手的。</p>
+        <p>更一般的算法用嫉妒图：谁嫉妒谁就连一条有向边。图里没有源点，就一定有环。</p>
+        <p>沿环把整包对调，每个人拿到的都是自己嫉妒的那一包，没人变差；反复消环，再给没被嫉妒的人发新物品，就能一直维持 EF1。</p>
+        <p>还有一条更漂亮的路线：最大化纳什福利，也就是所有人价值的乘积。</p>
+        <p>乘积最大化会自动压平差距；可以证明它同时满足 EF1 和帕累托最优。</p>
+        <p>代价是计算：两个人就已经是划分问题，NP 难。</p>
+        <p>但这些简单机制都经不起策略：轮转里，先手可以谎报偏好，优先抢走真正抢手的物品。</p>
+        <p>二零一七年的一条结论把这条路堵死了：只要机制诚实，也就是 DSIC，就不可能同时保证 EF1、比例公平或 MMS 中的任何一个。</p>
+        <p>那怎么给不可分割物品定一个够好的下界？常用的叫 MMS：我自己把物品分成 n 包，取最差的一包作为我的底线，分配结果每人至少拿到自己的底线。</p>
+        <p>可惜连这个底线也不一定兑现：存在一桌物品，无论怎么分，都有人拿不到自己的 MMS。</p>
+        <p>EFX 比 EF1 更严，也更符合直觉：别人的包，拿掉任何一件我都不眼红。</p>
+        <p>它的存在性一直是没有完全解决的方向：相同估值下有保证，一般可加估值要靠更复杂的工具，和帕累托最优也不总相容。</p>
+        <p>于是工程上通常选一个折中：要可计算、可解释，就用 EF1，轮转法和嫉妒图都是现成实现。</p>
+        <p>要效率，就接受近似公平；要诚实，就得放弃一部分公平保证。预算、物资、名额、广告位轮转，都在这条曲线上选点。</p>
+        <p>这一集：不能切的东西，比例和无嫉妒都做不到；EF1 是能算的那一档，轮转和嫉妒图是两条实现路径；MNW 更漂亮但 NP 难；DSIC 与公平不可兼得；MMS 是更实际的下界，也不总兑现。</p>
+        <p>切蛋糕那一集的教训在这里重演：公平的强度和代价，永远是同一条曲线。计算的边界，就是制度的边界。</p>
+      </details>
+    </figure>
+
+    <p>切蛋糕问题里，任何一段都能继续切，价值密度又连续，公平有定义、也有精细的算法。现实里的分配往往没有这个奢侈：一座奖杯、一个车位、一个名额，要么整件给，要么不给。这一集把公平的工具箱搬到“不可分割”的场景里，看看哪些还能用，哪些必须换。</p>
+
+    <h2 id="model">0. 建模：物品、估值与可加性</h2>
+
+    <p>问题写成：$m$ 件物品 $I=\{1,\dots,m\}$，分给 $n$ 个玩家。每个玩家对每件物品有一个非负估值 $v_i(j)\ge 0$，整个分配是 $\{S_1,\dots,S_n\}$，物品不重复、可以有人空手。</p>
+
+    <p>假设估值<strong>线性可加</strong>：玩家对一包的估值等于包内各件估值之和，</p>
+
+    <p>$$v_i(S)=\sum_{j\in S}v_i(j).$$</p>
+
+    <p>这是计算社会选择里最常用的模型；经济学里还研究互补、替代等更一般的组合估值，但先从这个开始。</p>
+
+    <h2 id="fail">1. 比例与无嫉妒：直接失效</h2>
+
+    <p>比例公平要求每人自评至少是总价值的 $1/n$。两件物品分给三个人，怎么分都有一个人空手——他的份额是 0，比例公平直接破碎。</p>
+
+    <p>无嫉妒更不可能：空手的人看到别人手里的东西，只要他对那件有正估值，就会嫉妒。物品不可分割，公平的两个经典标准从起点就崩了。引入松弛系数也无济于事：同样的反例依然有效。</p>
+
+    <h2 id="ef1">2. EF1 与 EFX：把公平降一档</h2>
+
+    <p>既然“完全不嫉妒”做不到，就要求“拿走一件就不嫉妒”<strong>EF1</strong>（envy-free up to one item）：</p>
+
+    <p>$$\text{对每个 } i,j,\ \exists\, g\in S_j:\ v_i(S_i)\ \ge\ v_i(S_j\setminus\{g\}).$$</p>
+
+    <p>在可加估值下，这等价于从嫉妒对象那里拿走<strong>最值钱</strong>的一件后，我就不再嫉妒。更强的版本是 <strong>EFX</strong>：拿走<strong>任意</strong>一件都不嫉妒。EF1 更容易实现，EFX 更符合直觉，但存在性直到近年仍是活跃的研究方向。</p>
+
+    <h2 id="round">3. 轮转法：最简单的 EF1</h2>
+
+    <p>把物品排成一圈，按固定顺序轮流挑：每一轮，每人拿走自己最想要的剩余物品，直到分完。</p>
+
+    <ul>
+      <li>如果 $i$ 在 $j$ 前面挑：$i$ 每一轮都在更早的时点拿更优的物品，不会嫉妒 $j$；</li>
+      <li>如果 $i$ 在 $j$ 后面挑：把 $j$ 第一轮拿走的那件抛开，之后 $i$ 每一轮的选择都不差于 $j$ 同轮的，所以 EF1 成立。</li>
+    </ul>
+
+    <p>轮转法简单、显然是 EF1，但它<strong>不保证帕累托最优</strong>（有人估值为 0 的物品可能被浪费），也<strong>不是 DSIC</strong>：先手可以谎报偏好，放掉没人抢的、优先拿真正抢手的。</p>
+
+    <h2 id="graph">4. 嫉妒图：更一般的修正</h2>
+
+    <p>对任意分配，画一张<strong>嫉妒图</strong>：$i$ 嫉妒 $j$，就从 $i$ 指向 $j$ 连一条有向边。若图里有源点（只出边、无入边的人），就把一件新物品发给他，他不会引起新的嫉妒。</p>
+
+    <p>若没有源点，图必有环。沿环把每个人的整包轮换给下一个：每个人拿到的正是自己嫉妒的那一包，没人变差；环外的人物品集合没变。于是“消环 + 发新物”反复进行，就能逐件加入物品并始终维持 EF1。这个算法适用于一般（非可加）估值，代价是每轮找环与消环的操作。</p>
+
+    <h2 id="mnw">5. MNW：乘积最大化的魔力</h2>
+
+    <p>另一条更漂亮的路线是最大化<strong>纳什福利</strong>（Nash welfare）：</p>
+
+    <p>$$\mathrm{MNW}=\arg\max_{\{S_i\}}\ \prod_{i=1}^{n}v_i(S_i).$$</p>
+
+    <p>乘积最大会自动压平差距（$3\times 3>4\times 2$），并且能证明：<strong>MNW 分配同时满足 EF1 与帕累托最优</strong>。代价是计算：即便两个人，判定 MNW 也包含划分问题（把一堆整数分成等和的两堆），因此 <strong>NP 难</strong>。数值只能求近似，或限制估值形状。</p>
+
+    <h2 id="dsic">6. 诚实与公平：不可兼得</h2>
+
+    <p>轮转法不是诚实的；那有没有既诚实（DSIC）又公平的机制？没有。2017 年的一条结论表明：只要机制是 DSIC，就<strong>不可能同时保证 EF1、比例公平（PROP1）或 MMS 中的任何一个</strong>。证明用一串“只改一个条件”的反例，把诚实与公平逼到冲突。</p>
+
+    <p>这与拍卖里的教训一致：要激励相容，就得让出效率或公平的一部分。</p>
+
+    <h2 id="mms">7. MMS：自己定的底线</h2>
+
+    <p>比例公平太强，MMS 换了一个更现实的下界：<strong>最大最小份额</strong>（maximin share）。玩家自己想：如果我来把物品分成 $n$ 包，最差的一包值多少？这个值就是我的底线 $\mathrm{MMS}_i$。分配要求每人至少拿到自己的底线。</p>
+
+    <p>可惜 MMS 分配<strong>不总存在</strong>：存在一桌物品，无论怎么分，都有人拿不到自己的 MMS。实践里只能求近似（例如保证 $\tfrac34$ 的 MMS），或换用更弱的公平概念。</p>
+
+    <h2 id="efx">8. EFX：更强，更难</h2>
+
+    <p>EFX 要求拿走<strong>任何</strong>一件后都不嫉妒，比 EF1 更严。它的存在性在可加估值下是长期开放问题：相同估值下可以用字典序最小最大（leximin）保证；一般情形要靠更复杂的工具逐步推进。EFX 与帕累托最优也<strong>不总相容</strong>：存在 EFX 分配必然失效 PO 的例子。</p>
+
+    <h2 id="complex">9. 复杂度与工程含义</h2>
+
+    <table>
+      <thead><tr><th>目标</th><th>可计算性</th><th>典型方法</th></tr></thead>
+      <tbody>
+        <tr><td>EF1</td><td>多项式</td><td>轮转法、嫉妒图</td></tr>
+        <tr><td>MNW（EF1 + PO）</td><td>NP 难（两人即划分）</td><td>近似、限制估值</td></tr>
+        <tr><td>MMS</td><td>不总存在；近似可算</td><td>3/4 近似等</td></tr>
+        <tr><td>DSIC + 任一公平松弛</td><td>不可能</td><td>放弃其一</td></tr>
+      </tbody>
+    </table>
+
+    <p>工程上通常选一个折中：要可计算、可解释，就用 EF1（轮转法足够简单，嫉妒图适合一般估值）；要效率，就接受近似公平；要诚实，就得放下部分公平保证。预算、物资、名额、广告位轮转，都是这条曲线上的具体选点。</p>
+
+    <h2 id="summary">10. 小结</h2>
+
+    <p>这一集把“不可分割”写进模型：比例与无嫉妒失效，EF1 成为能算的那一档；轮转法和嫉妒图是两条实现路径；MNW 漂亮但 NP 难；DSIC 与公平不可兼得；MMS 是更实际的下界，也不总兑现；EFX 更强、更难。</p>
+
+    <p>切蛋糕那一集的教训在这里重演：公平的强度和代价，永远是同一条曲线。计算的边界，就是制度的边界。</p>
+</main>
