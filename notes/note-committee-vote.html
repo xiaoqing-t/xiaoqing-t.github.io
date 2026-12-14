@@ -1,0 +1,238 @@
+<!--note-page
+{"pageTitle": "选出一个委员会：审批投票与比例代表 · 学习笔记", "pageDescription": "选一个赢家和选 k 个人是两种问题。审批票只勾不加序，top-k 把票数最高的 k 人塞进委员会，九人三席的例子里三个人的代表一席没有——赢者通吃碾碎少数派。JR 要求 n/k 人共同支持的候选人进会，EJR 要求够数群体的 l 个共同候选至少进来 l 个席位，core 最强却不一定存在。PAV 用调和折扣把比例接进来：六乘 1.83 约十一，换 X、Y、A 反而十二。代价是精确最大化 NP 难，贪心近似仍能保证 EJR。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">计算经济学 · 第 12 集</p>
+    <h1>选出一个委员会：审批投票与比例代表</h1>
+
+    <blockquote>
+      前面的投票和分配都在选<strong>一个</strong>结果：一个赢家，或者一次分完。这一集选<strong>一个团队</strong>：k 个席位一次选出好几个人。票也换了——不打排序，只打勾。最直觉的 top-k 在这里会碾碎少数派；JR、EJR、core 给出三档越来越强的比例要求；PAV 用调和折扣把比例算进来，代价是计算。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/committee-poster.jpg">
+        <source src="media/committee-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/committee-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/committee-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 35 秒 · 有口播和字幕：从 top-k 的失败，到 JR、EJR、core 与 PAV，以及 NP 难与贪心近似</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前面几集要么选一个赢家，要么把东西分掉。这一集选一个团队：k 个席位，一次选出好几个人。</p>
+        <p>票也变了：不再是排序，而是打勾，每个候选人，同意就勾，不同意就留空。</p>
+        <p>奖杯只能给一个人，但现实里更常见的是：一个评委会、三个名额、五个项目，要一次选出来。</p>
+        <p>形式化：n 个投票人，m 个候选人，k 个席位；每人提交一个审批集合，也就是他打勾的人。</p>
+        <p>结果是一个 k 人的委员会。公平的标准，还是从每个人的视角出发。</p>
+        <p>注意这里没有排序，只关心勾没勾：信息更少，规则要承担更多。</p>
+        <p>最直觉的做法是票数最高的 k 个人当选，叫 top k。</p>
+        <p>九个投票人、三个席位：六个把 X、Y、Z 都打勾，三个只打勾 A、B、C。</p>
+        <p>top k 选出 X、Y、Z，那三个人一席没有，比例代表直接失败。</p>
+        <p>这引出最弱的一条比例要求：只要有 n 除以 k 个人共同支持某位候选人，这位候选人就该进委员会。</p>
+        <p>九个人三席，三个人共同支持 A，A 就该当选。这叫 JR。</p>
+        <p>这条线一划，比例代表就有了最低底线：不是赢者通吃，而是按人数分席位。</p>
+        <p>更强的版本叫 EJR：如果一群人有 l 个共同支持的候选人，人数达到 l 倍的 n 除以 k，那么这群人里至少要有一人，拿到其中 l 个席位。</p>
+        <p>top k 连更弱的那条都违反了：三个人的共同候选全部落选。</p>
+        <p>最强的是 core：任何达到 l 倍 n 除以 k 的群体，都不能自己另选 l 个人，让组里所有人都更满意。</p>
+        <p>core 能推出 EJR，EJR 能推出 JR；但 core 太强，不一定有解。</p>
+        <p>现实里真正要保证的，往往是 EJR 这一级：core 是理想，EJR 是能兑现的比例。</p>
+        <p>那用什么算法？比例审批投票，PAV：给每个人的满意度打一个折扣，拿到第一个席位算一，第二个再加二分之一，第三个加三分之一，以此类推。</p>
+        <p>再把所有人的满意度加起来，取总和最大的委员会。</p>
+        <p>这个折扣就是调和数：一、一又二分之一、一又三分之二，涨得越来越慢。</p>
+        <p>回到九个投票人的例子。六个支持 X、Y、Z，三个支持 A、B、C。</p>
+        <p>全给多数派，总分是六乘一又六分之五，约等于十一；换成 X、Y 加 A，多数派略降，少数派从零变成一，总分反而十二。</p>
+        <p>PAV 会选出一个包含 A 的委员会，少数派有了席位。</p>
+        <p>代价在计算：精确最大化 PAV 一般是 NP 难的。</p>
+        <p>实际常用贪心：每轮加一个边际提升最大的候选人，简单、快，还有不错的比例保证。</p>
+        <p>EJR 本身总能达到，前提是用对算法。</p>
+        <p>这类规则已经进入现实：评委会、参与式预算、推荐系统的多样性，都更像选一个委员会，而不是选一个冠军。</p>
+        <p>排序票配比例规则、审批票配 PAV，都是同一个思路：让少数派也有代表。</p>
+        <p>选委员会和选冠军的差别，不在票型，而在结果的形状。</p>
+        <p>这一集：top k 会碾碎少数派；JR 要一个代表，EJR 要够数的代表，core 要没人能另起炉灶；PAV 用调和折扣把比例接进来，代价是计算。</p>
+        <p>从选一个、选 k 个，到切蛋糕、分物品，主线始终一样：公平的强度和计算的代价，是同一条曲线。</p>
+      </details>
+    </figure>
+
+    <p>之前的问题都在选一个结果：一个赢家（多数决、孔多塞、博达），或者把一堆东西分掉。这一集的问题是“选出一组”：从 m 个候选人里挑 k 个进委员会，每个席位一样重要。投票方式也跟着简化：不打排序，只对自己认可的候选人打勾，这叫<strong>审批票</strong>。信息变少了，规则要承担的责任反而更多——这正是比例代表要补的课。</p>
+
+    <h2 id="model">0. 建模：审批票与委员会</h2>
+
+    <p>有 $n$ 个投票人、$m$ 个候选人，要选出 $k$ 个席位。每人提交一个<strong>审批集合</strong> $A_i\subseteq C$：他勾选的人。结果是一个 $k$ 人的委员会 $W\subseteq C$，$|W|=k$。</p>
+
+    <p>公平的尺度不变：仍然从每个人的视角出发，看他的审批集合在 $W$ 里被满足了多少——</p>
+
+    <p>$$s_i(W)=|A_i\cap W|.$$</p>
+
+    <p>接下来的问题就是：给每个投票人的满意度定一个可比较的规则，再找一个能把它最大化的算法。</p>
+
+    <h2 id="topk">1. top-k：比例代表的失败</h2>
+
+    <p>最直觉的规则：谁被勾得多，谁当选，取前 $k$ 名，叫 <strong>top-k</strong>。它把委员会问题当成 $k$ 次单名投票，取票数领先者。</p>
+
+    <p>九人三席的反例：6 人把 X、Y、Z 都打勾，3 人只勾 A、B、C。票数上 X、Y、Z 各 6 票，A、B、C 各 3 票，top-3 把 X、Y、Z 全选进去——那 3 个人的代表<strong>一席没有</strong>。他们占三分之一的选民，却拿到零个席位。赢者通吃在“选一个”时只是压过对手，在“选 $k$ 个”时会直接碾碎少数派。</p>
+
+    <h2 id="jr">2. JR：最低比例要求</h2>
+
+    <p>“三分之一的选民应该有一席”写成可检验的条件，就是<strong>合理性</strong>（justified representation, JR）：如果一群人共同支持某位候选人，人数又够 $n/k$，那这位候选人必须进委员会。</p>
+
+    <p>$$\text{若 } |N'|\ge \tfrac{n}{k} \text{ 且 } \bigcap_{i\in N'}A_i\ne\varnothing,\ \text{则 } W\cap\bigcap_{i\in N'}A_i\ne\varnothing.$$</p>
+
+    <p>例子里的 3 人支持 A，达到 $9/3=3$，JR 要求 A 进委员会。JR 是最弱的底线：它只保证“有一个代表”，不关心这个代表满足多少人、满足得多深。</p>
+
+    <h2 id="ejr">3. EJR：按人数给够数的代表</h2>
+
+    <p>JR 的破绽在于：一群人有 3 个共同候选、人数够拿 2 席，JR 只要求其中 1 席就算过关。<strong>EJR</strong>（extended JR）补上这个洞：</p>
+
+    <p>$$\text{若 } |N'|\ge \ell\cdot\tfrac{n}{k} \text{ 且 } \Big|\bigcap_{i\in N'}A_i\Big|\ge \ell,\ \text{则 } \exists\, i\in N':\ |A_i\cap W|\ge \ell.$$</p>
+
+    <p>通俗说：这个组够拿 $\ell$ 席，又至少认同 $\ell$ 个共同候选，那委员会里就得有<strong>一个组员</strong>，真的拿到其中 $\ell$ 个席位。EJR 不要求每个组员都满意，只要求组里至少有人被满意到位——这已经能挡住“给了席位但没给人想要的”这类伪代表。</p>
+
+    <h2 id="core">4. core：最强，也最不现实</h2>
+
+    <p>再往上是最强的<strong>核心</strong>（core）：任何群体都不能拿自己应得的席位，另选一批人让全组都更满意。</p>
+
+    <p>$$\text{不存在 } N',\ T\subseteq C,\ |T|\le \Big\lfloor\tfrac{|N'|\,k}{n}\Big\rfloor,\ \text{使 } \forall i\in N':\ |A_i\cap T|>|A_i\cap W|.$$</p>
+
+    <p>三档要求的强度很清楚：$\text{core}\Rightarrow\text{EJR}\Rightarrow\text{JR}$。但 core 太强——它<strong>不一定有解</strong>：存在审批剖面，任何委员会都能被某个群体“另起炉灶”击败。现实里真正要保证的往往是 EJR：core 是理想，EJR 是能兑现的比例。</p>
+
+    <h2 id="pav">5. PAV：用调和折扣接住比例</h2>
+
+    <p>规则叫<strong>比例审批投票</strong>（proportional approval voting, PAV）。给每个人的满意度打一个递减的折扣：拿到第 $j$ 个席位，记 $1/j$。一个人的审批集合命中委员会 $s$ 个席位，得分是调和数</p>
+
+    <p>$$H(s)=\sum_{j=1}^{s}\frac{1}{j},\qquad \text{PAV}(W)=\sum_{i=1}^{n}H\big(|A_i\cap W|\big).$$</p>
+
+    <p>委员会取 $\mathrm{PAV}(W)$ 最大的那个。折扣的设计是它的关键：$H(1)=1$、$H(2)=1.5$、$H(3)=1.833$——涨得越来越慢。多数派多占一个席位，边际收益只剩 $\tfrac13$；把这些席位让给少数派，边际收益是 $1$。于是最优解会自动把“浪费在多数派身上”的席位挪给没代表的人。</p>
+
+    <h2 id="example">6. 算例：11 分对 12 分</h2>
+
+    <p>回到九人三席。$W_1=\{X,Y,Z\}$：6 个多数派每人命中 3 个，$6\times H(3)=6\times 1.833\approx 11$；3 个少数派命中 0 个，得 0。</p>
+
+    <p>$W_2=\{X,Y,A\}$：多数派命中 2 个，$6\times H(2)=6\times 1.5=9$；少数派命中 1 个，$3\times H(1)=3$。总分 $9+3=12>11$。</p>
+
+    <p>PAV 选 $W_2$：多数派略降，少数派从 0 席变成 1 席，总分反而更高。回头看那个“每个席位一样值钱”的直觉——席位价值应该是<strong>递减</strong>的，这正是比例代表的经济学。</p>
+
+    <h2 id="complex">7. 计算代价：NP 难与贪心</h2>
+
+    <p>漂亮的规则往往有代价。精确最大化 PAV 一般是 <strong>NP 难</strong>的：问题包含“从 $m$ 个里选 $k$ 个最合适的”，组合爆炸。</p>
+
+    <p>工程上常用<strong>贪心</strong>（sequential PAV）：每轮加一个能让边际增益最大的候选人，直到选满 $k$ 席。它简单、快，并且有一个惊人的性质——<strong>顺序贪心版 PAV 同样满足 EJR</strong>。也就是说，牺牲一点最优性，换来了“总能算、还有比例保证”。</p>
+
+    <p>对比之下，core 的不存在性意味着没有算法能普遍兑现它；EJR 是“理论上必然可达、实践上存在多项式近似”的那一档。</p>
+
+    <table>
+      <thead><tr><th>性质</th><th>要求</th><th>可兑现性</th></tr></thead>
+      <tbody>
+        <tr><td>JR</td><td>$\tfrac{n}{k}$ 人共同支持 → 进 1 人</td><td>容易满足</td></tr>
+        <tr><td>EJR</td><td>够 $\ell$ 席的共同候选 → 组员拿到 $\ell$ 席</td><td>PAV 贪心可保证</td></tr>
+        <tr><td>core</td><td>任何群体都不能另起炉灶更满意</td><td>不一定存在</td></tr>
+        <tr><td>PAV 最优</td><td>总和最大</td><td>NP 难；贪心近似</td></tr>
+      </tbody>
+    </table>
+
+    <h2 id="practice">8. 应用：哪里在选“一组”</h2>
+
+    <p>这类规则已经进入现实，只是很多人没意识到：</p>
+
+    <ul>
+      <li><strong>评委会、董事会</strong>：选出若干席位，各派别要有代表；</li>
+      <li><strong>参与式预算</strong>：市民打勾支持项目，预算够选若干个，PAV 式的比例规则在多个城市试点；</li>
+      <li><strong>推荐系统的多样性</strong>：给用户推的不该是同一类内容堆满，而是覆盖不同偏好的一组结果——这与“让少数派也有代表”是同一个目标。</li>
+    </ul>
+
+    <p>排序票配比例规则（如 STV）、审批票配 PAV，都是同一个思路：结果不是一个赢家，而是一个<strong>形状合理</strong>的集合。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集把问题从“选一个”搬到“选 $k$ 个”：top-k 会碾碎少数派；JR 要求一个代表，EJR 要求够数的代表，core 要求没人能另起炉灶——越强越难兑现，core 甚至不一定存在。PAV 用调和折扣把比例接进来：六乘 1.83 约十一，换 X、Y、A 反而十二。代价是精确最大化 NP 难，但顺序贪心仍能保证 EJR。</p>
+
+    <p>从选一个、选 $k$ 个，到切蛋糕、分物品，主线始终一样：<strong>公平的强度和计算的代价，是同一条曲线</strong>。</p>
+</main>
