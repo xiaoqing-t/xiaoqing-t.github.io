@@ -1,0 +1,239 @@
+<!--note-page
+{"pageTitle": "安全连接：TLS 握手与填充预言机 · 学习笔记", "pageDescription": "TLS 把对称密码、公钥密码、数字签名和证书四块积木拼成一次安全连接。握手用 ECDHE 临时密钥算出共享秘密，用服务器长期私钥对握手记录签名（Certificate Verify）把身份绑上；浏览器验证书域名、有效期、用途、吊销与证书链（根 CA 在信任库）；共享秘密经 HKDF 结合随机数与握手记录派生会话密钥，记录层用 AEAD（AES-GCM）先验标签再解密。CBC 时代的 PKCS 填充检查成了填充预言机：改 IV 第 i 字节只影响明文第 i 字节，服务器只回一比特对错，攻击者逐字节剥出整段明文；防御靠 AEAD / 先加密后认证、统一错误与常数时间，TLS 1.3 删掉 CBC。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">密码学与信息安全基础 · 第 5 集</p>
+    <h1>安全连接：TLS 握手与填充预言机</h1>
+
+    <blockquote>
+      前面四集攒下了四块积木：<b>对称密码</b>快，<b>公钥密码</b>能送钥匙，<b>数字签名</b>管身份，<b>证书</b>管公钥归属。真实世界里的 HTTPS，就是把这四块拼成一次安全连接。这一集先看 TLS 握手怎样谈出一把会话密钥，再翻开 CBC 时代的伤疤——<strong>填充预言机</strong>：一个只回“对 / 错”的报错，如何把整段明文剥个精光。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/tls-poster.jpg">
+        <source src="media/tls-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/tls-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/tls-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 48 秒 · 有口播和字幕：从 TLS 握手、证书链与 AEAD，到 CBC 填充预言机如何泄露明文</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>在浏览器里敲下网址，地址栏亮起小锁之前，你和服务器要在公开信道上完成一次谈判。</p>
+        <p>对称密码跑得快，却要先有钥匙；公钥密码能送钥匙，却怕中间人；签名管身份，证书管公钥归属。</p>
+        <p>TLS 做的事，就是把四块积木拼成一次安全连接。</p>
+        <p>先把握手简化成四步：浏览器说，我支持的密码套件和一份临时公钥；服务器回自己的临时公钥和证书。</p>
+        <p>双方用各自的私钥和对方的公钥，算出同一个共享秘密；这一步是椭圆曲线上的 Diffie-Hellman。</p>
+        <p>接着服务器用证书对应的私钥，给整段握手记录签名；握手完成，会话密钥开始加密后面的数据。</p>
+        <p>这里的密钥交换藏着一个技巧：临时密钥负责保密，长期私钥负责认证。</p>
+        <p>服务器用自己的长期私钥，给握手摘要签名，浏览器用证书里的公钥验证，这就是 Certificate Verify。</p>
+        <p>这样算出的共享秘密，就被悄悄绑上了双方的身份，中间人再也插不进去。</p>
+        <p>浏览器拿到证书后，要做一串检查：域名对不对、有效期过没过、用途合不合规、有没有被吊销。</p>
+        <p>更要紧的是证书链：站点证书由中间 CA 签，中间 CA 由根 CA 签，根 CA 的公钥早就装在系统信任库里。</p>
+        <p>一级验一级，只要根可信，就能顺着链相信眼前这把公钥。</p>
+        <p>握手算出的共享秘密，并不直接当钥匙用。</p>
+        <p>双方把它和两次随机数、整段握手记录一起送进 HKDF，派生出一组会话密钥。</p>
+        <p>记录被改过，摘要就变，派生的密钥就不同：防降级、防篡改，一举两得。</p>
+        <p>加密数据用的是 AEAD：比如 AES GCM，一次操作同时给出密文和认证标签。</p>
+        <p>每个方向一把密钥，再加一个计数器，同一个计数器绝不重复使用。</p>
+        <p>接收方先验标签再解密，改一个比特就直接丢弃，不用再猜哪里错了。</p>
+        <p>AEAD 之前，TLS 用的是 CBC 模式加 HMAC，一大类漏洞就藏在这条老路上。</p>
+        <p>CBC 要先把明文按块对齐，不够就做 PKCS 填充：缺几个字节，末尾就补几个几。</p>
+        <p>解密时要检查末尾填充是否合法：不合法，就报填充错误。</p>
+        <p>这个填充检查本身，就是一个预言机：攻击者改一改密文，服务器只回一个提示，填充对还是错。</p>
+        <p>观察这个一比特的信息：改 IV 的第 i 个字节，只影响解密结果里的第 i 个字节。</p>
+        <p>于是可以逐个字节地试探：猜对了填充合法，猜错了就换一个值。</p>
+        <p>具体做法：先只让最后一个字节等于填充值一，遍历二百五十六次，总有一个值能通过检查。</p>
+        <p>这个值异或上解密块，就得到中间值；再把填充改成二、二，用同样的办法恢复倒数第二个字节。</p>
+        <p>像剥洋葱一样一块一块往回剥，整段明文就到手了：不需要密钥，只需要那个填充错误提示。</p>
+        <p>防御的思路有三条：用 AEAD 取消填充，或者先加密，再对密文整体做认证。</p>
+        <p>错误信息要统一，时间要常数，别让攻击者看出差别；TLS 一点三干脆删掉了 CBC 套件。</p>
+        <p>从 Lucky 十三到 POODLE，历史反复告诉我们：协议的安全，常常断在实现的一行报错里。</p>
+        <p>这一集：TLS 把对称、公钥、签名、证书四块积木拼在一起；临时密钥管保密，长期私钥管认证，HKDF 派生会话密钥。</p>
+        <p>AEAD 保护记录，而 CBC 时代的填充预言机提醒我们：一比特的泄露就够了。</p>
+        <p>密码学这一程从凯撒走到握手：算法是骨架，密钥管理和实现细节才是血肉。</p>
+      </details>
+    </figure>
+
+    <p>这一集把前面四集的工具装进一个真实协议：TLS（现代的 TLS 1.3）。握手负责<strong>谈出密钥并认证身份</strong>，记录层负责<strong>加密和完整性</strong>。然后退回去看 TLS 1.2 时代的 CBC 套件，理解一个反复在真实世界里出现、也出现在课程讲义里的经典漏洞——<strong>填充预言机攻击</strong>。</p>
+
+    <h2 id="handshake">0. TLS 握手：四步谈成一把钥匙</h2>
+
+    <p>把 TLS 1.3 握手简化成四步：</p>
+
+    <ol>
+      <li><strong>浏览器 → 服务器</strong>：支持的密码套件列表 + 一份临时公钥（key share）；</li>
+      <li><strong>服务器 → 浏览器</strong>：自己的临时公钥 + 证书（以及后续的加密扩展）；</li>
+      <li><strong>双方各自计算</strong>：用己方临时私钥和对方临时公钥做 ECDHE，得到同一个共享秘密；</li>
+      <li><strong>服务器签名握手记录</strong>（Certificate Verify），之后的流量全部用会话密钥加密。</li>
+    </ol>
+
+    <p>握手结束之前，任何旁听者看到的只有临时公钥和证书；会话密钥只留在两端。</p>
+
+    <h2 id="auth">1. 认证的密钥交换：临时密钥保密，长期私钥认证</h2>
+
+    <p>裸的 Diffie–Hellman 挡不住中间人。TLS 的答案是给密钥交换加两把钥匙的分工：</p>
+
+    <ul>
+      <li><strong>临时密钥</strong>（一次性）：负责保密——ECDHE 算出的共享秘密谁也算不出来；</li>
+      <li><strong>长期私钥</strong>（与证书对应）：负责认证——服务器对握手摘要签名，生成 <strong>Certificate Verify</strong> 消息，浏览器用证书里的公钥验证。</li>
+    </ul>
+
+    <p>于是共享秘密被“绑”上了服务器身份：中间人无法同时给出合法证书和对应私钥的签名。（课程作业里“引入长期私钥的 DH”讨论的是同一个思想——会话密钥获得隐性认证，代价是长期私钥泄露后历史会话也会被解开。）</p>
+
+    <h2 id="certverify">2. 浏览器怎么验证书</h2>
+
+    <p>拿到证书后，浏览器逐项检查：<strong>域名匹配</strong>、<strong>有效期</strong>、<strong>用途与策略</strong>、<strong>吊销状态</strong>（CRL / OCSP），以及<strong>证书链</strong>：站点证书 → 中间 CA → 根 CA，根 CA 的公钥装在系统信任库里。一级验一级，只要根可信、链上每一环都能验签，就能相信眼前这把公钥属于这个域名。</p>
+
+    <h2 id="kdf">3. HKDF：共享秘密不直接用</h2>
+
+    <p>握手得到的共享秘密只是“原料”。双方把它、两端的随机数和整段握手记录一起送进 <strong>HKDF</strong>（密钥派生函数）：</p>
+
+    <p>$$\text{会话密钥} = \mathrm{HKDF}\big(\text{共享秘密},\ \text{随机数}_c \parallel \text{随机数}_s,\ \text{握手记录}\big).$$</p>
+
+    <p>派生出来的是<strong>一组</strong>密钥：客户端密钥、服务器密钥以及各自的 IV。把握手记录放进输入，意味着记录被改过，摘要就变，派生的密钥就不同——一并挡住降级攻击与篡改。</p>
+
+    <h2 id="aead">4. 记录层：AEAD 一次做完</h2>
+
+    <p>加密流量用 <strong>AEAD</strong>（如 AES-GCM）：一次操作同时给出密文和认证标签：</p>
+
+    <p>$$(C,\ T) = \mathrm{AEAD.Enc}(k,\ \text{nonce},\ M).$$</p>
+
+    <p>每个方向一把密钥加一个计数器，同一个计数器绝不重复使用（否则密钥流复用，GCM 直接崩）。接收方<strong>先验标签再解密</strong>：标签不对直接丢弃，不用再猜哪里错了。</p>
+
+    <h2 id="cbc">5. CBC 模式与 PKCS 填充</h2>
+
+    <p>在 AEAD 普及之前，TLS 用的是 <strong>CBC 模式 + HMAC</strong>。CBC 要求明文按块对齐，不够就在末尾填充，常用 <strong>PKCS 填充</strong>：缺几个字节，就补几个值为“几”的字节（缺 3 个就补 <code>03 03 03</code>）。解密时检查：</p>
+
+    <ul>
+      <li>末字节 $b$ 满足 $1 \le b \le L$（$L$ 为块长）；</li>
+      <li>末尾 $b$ 个字节全都等于 $b$；</li>
+      <li>否则返回“填充错误”。</li>
+    </ul>
+
+    <h2 id="oracle">6. 填充预言机：改一个字节问一次</h2>
+
+    <p>问题出在“填充错误”这个<strong>可被观察的差异</strong>上：攻击者篡改密文，服务器只回一比特——填充对，还是错。这就是一个<strong>填充预言机</strong>（padding oracle）。</p>
+
+    <p>解密一个块时：</p>
+
+    <p>$$P_i = D_k(C_i) \oplus C_{i-1}.$$</p>
+
+    <p>关键观察：<strong>只改 $C_{i-1}$（或 IV）的第 $i$ 个字节，只会让明文块的第 $i$ 个字节可预测地改变</strong>，其他字节不动。于是攻击者可以逐个字节地试探：猜一个值，看服务器说填充合不合法。</p>
+
+    <h2 id="attack">7. 攻击步骤：逐字节剥洋葱</h2>
+
+    <p>以最后一块（16 字节）为例：</p>
+
+    <ol>
+      <li><strong>固定填充为 <code>01</code></strong>：只修改前一块的最后一个字节并遍历 $0\text{x}00$–$0\text{x}FF$，唯一能让填充合法的值，就是 $D_k(C)[15]\oplus 0\text{x}01$，从而得到中间值 $D_k(C)[15]$；</li>
+      <li><strong>固定填充为 <code>02 02</code></strong>：用上一步的结果构造倒数第二字节，再遍历倒数第二字节的位置，恢复 $D_k(C)[14]$；</li>
+      <li>依次往回剥，直到恢复整块；再把恢复出的中间值当作 IV 去解前一块，一块一块扩展到整段明文。</li>
+    </ol>
+
+    <p>整个过程<strong>不需要密钥</strong>，只需要那个“填充错误”的提示。现实中即使不显式返回错误，也可能从耗时或行为差异里读出来（例如 Lucky 13 类时间攻击）。</p>
+
+    <h2 id="defense">8. 防御与历史</h2>
+
+    <ul>
+      <li><strong>用 AEAD 取消填充</strong>：如 AES-GCM、ChaCha20-Poly1305；</li>
+      <li><strong>先加密再认证（Encrypt-then-MAC）</strong>：把 MAC 放到外层，填充错误根本出不了门——验证标签不过直接拒；</li>
+      <li><strong>错误统一、时间常数</strong>：报错信息无差别，避免时序差异泄露一比特；</li>
+      <li><strong>TLS 1.3 干脆删掉 CBC 套件</strong>，只保留 AEAD。</li>
+    </ul>
+
+    <p>历史教训：<strong>Lucky 13</strong>（2013，CBC+HMAC 的时序泄露）、<strong>POODLE</strong>（2014，CBC 填充回退攻击）。协议的安全，常常断在实现的一行报错里。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集：TLS 把对称、公钥、签名、证书四块积木拼在一起——临时密钥保密，长期私钥认证，证书链证明公钥归属，HKDF 派生会话密钥，AEAD 保护记录；而 CBC 时代的填充预言机提醒我们：一比特的泄露就足以恢复整段明文。密码学这一程从凯撒走到握手：算法是骨架，密钥管理和实现细节才是血肉。</p>
+</main>
