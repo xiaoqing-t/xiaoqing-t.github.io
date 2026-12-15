@@ -1,0 +1,216 @@
+<!--note-page
+{"pageTitle": "卷积神经网络：局部、共享与池化 · 学习笔记", "pageDescription": "全连接直接处理图像参数爆炸（285×350 输入、1000 隐藏神经元约 1 亿参数、400MB），且缺乏平移不变性。CNN 用三条先验解决：局部感受野（每个输出只看输入的一小块窗口）、权值共享（同一个卷积核扫全图，权重只存一份）、下采样（池化降尺寸、扩大感受野、位置更稳）。多通道：C_out 个 K×K×C 核输出 H'×W'×C_out，H' = floor((H−K+2P)/S)+1，权重 (K×K×C+1)×C_out。卷积后接 ReLU 与最大/平均池化构成基本块。训练用交叉熵或 MSE、SGD/mini-batch，共享权重的梯度等于各滑动位置梯度之和。深层训练三件套：3×3 小核堆叠（两层→5×5、三层→7×7，27 参数 vs 49 且更多非线性）、批归一化（均值 0 方差 1）、残差连接 x+F(x)。经典网络 AlexNet（8 层，5 卷积+3 全连接，约 6000 万参数，ReLU/max pool/Dropout，11×11 步长 4）、VGG-16（13 卷积+3 全连接全 3×3）、ResNet。正则与数据增广；迁移学习、语义分割、物体检测与 NAS。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 5 集</p>
+    <h1>卷积神经网络：局部、共享与池化</h1>
+
+    <blockquote>
+      上一集的多层感知机是全连接的：把图像摊平成向量，每个输出都连上全部输入。参数会爆炸，平移一下输出就全变。这一集看<strong>卷积神经网络</strong>（CNN）怎么用三条先验——<strong>局部感受野、权值共享、下采样</strong>——把参数降下来、把平移不变性写进结构里，再一路讲到池化、深层三件套与经典网络。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/cnn-poster.jpg">
+        <source src="media/cnn-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/cnn-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/cnn-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 5 分 50 秒 · 有口播和字幕：从全连接到卷积与池化，到深层三件套与 AlexNet / VGG / ResNet</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>上一集的多层感知机是全连接的：每个输出都要连上所有输入。把它直接用在图像上，马上就会出问题。</p>
+        <p>一张两百多像素见方的图就有十几万个输入；第一层一千个神经元，就要上亿个权重，四百兆内存。</p>
+        <p>而且图里的物体稍微平移，全连接的输出就全变了。于是有了卷积神经网络：用三条先验，让图像处理又省又稳。</p>
+        <p>第一条先验叫局部感受野：决定一个特征的往往只是相邻的一小块像素，神经元不必看全图。</p>
+        <p>于是用一个三乘三的卷积核在图上滑动，每个位置和它覆盖的小窗口做点积，算出的结果排成特征图。</p>
+        <p>看这个例子：核在竖直亮条上响应最强；同一个核扫过整张图，就是权值共享，边缘出现在哪，它就在哪响应。</p>
+        <p>实际的一层有很多个卷积核：每个核输出一个通道的特征图，堆在一起就是立体的特征块。</p>
+        <p>每个核的通道数要跟输入对齐，比如彩色图是三通道；核的个数决定输出通道数，权重只存一份。</p>
+        <p>输出尺寸有公式：输入边长减核边长，加两倍填充，除以步长再加一；填充保住边缘，步长决定缩小多少。</p>
+        <p>卷积后面接 ReLU 做非线性，再接池化：在一个小窗口里取最大值或平均值，把特征图缩小一圈。</p>
+        <p>池化不学习参数，却能把尺寸减半、扩大下一层的感受野，特征在小范围平移时也依然稳定。</p>
+        <p>卷积、激活、池化叠成基本块，尺寸越来越小、通道越来越多；最后压成向量，接全连接和 Softmax 输出类别。</p>
+        <p>三条先验合起来就是卷积网络的核心：局部感受野、权值共享、下采样，分别对应看得窄、传得省、稳得住。</p>
+        <p>对比参数量：全连接要上亿个权重，而九十六个三乘三的卷积核，只要两千多个参数。</p>
+        <p>层层堆叠之后，网络学到分层表征：浅层是边缘和颜色，中层拼成部件，深层组合成物体。</p>
+        <p>训练和上一集一样：分类配 Softmax 和交叉熵，回归配平方误差；用随机梯度下降，每次只看一小批样本。</p>
+        <p>反向传播对卷积同样成立，只是共享的核在每个位置用的是同一个权重，所以它的梯度是所有位置梯度的和。</p>
+        <p>从输出层的误差一路反传，卷积层学会该检测什么模式；再配上动量、自适应学习率，网络就能训练起来。</p>
+        <p>网络一深就难训。第一件法宝是小核：把七乘七的核换成三个三乘三，感受野一样，参数从四十九降到二十七，还多了两层非线性。</p>
+        <p>第二件是批归一化：把每一层的输入拉回均值零、方差一，训练更稳、学得更快。</p>
+        <p>第三件是残差学习：每一块除了学变换，还加一条捷径把输入直接加过来；这样上百层的网络也能训得动。</p>
+        <p>二零一二年，AlexNet 在 ImageNet 上一战成名：八层网络，五层卷积加三层全连接，用 ReLU、最大池化和 Dropout，六千万参数。</p>
+        <p>首层用十一乘十一的大核、步长四，末端特征图只剩十三乘十三。</p>
+        <p>后来 VGG 全部改用三乘三小核，堆到十六层；ResNet 加上残差，让上百层也能训练，前五错误率超越人类。</p>
+        <p>参数多了就会过拟合：训练集背得滚瓜烂熟，换一批新图就不行。</p>
+        <p>Dropout 在训练时随机丢掉一部分神经元，逼网络不依赖单个节点；再加上权重衰减、早停和模型集成。</p>
+        <p>还有数据增广：平移、裁剪、翻转、旋转、加噪，让模型见到足够多的变化，自然学到平移和形变的不变性。</p>
+        <p>训练好的卷积网络很少从零用：拿大数据集上预训练的模型，换掉最后一层，用自己的小数据微调，就是迁移学习。</p>
+        <p>它的版图也不止分类：给每个像素分类就是语义分割，找框加识别就是物体检测，现在还能按提示分割任意物体。</p>
+        <p>连结构本身都能搜：神经架构搜索在候选空间里训练、排序、再迭代，自动找出比手工设计更好的网络。</p>
+        <p>这一集：卷积用局部感受野和权值共享提取特征，池化降维、扩大感受野；三条先验让图像处理参数少又稳。</p>
+        <p>训练靠反向传播和随机梯度下降；深层靠小核、批归一化、残差训得动，靠 Dropout 和数据增广防过拟合。</p>
+        <p>可是图像是一张网格，语言和语音都是序列：下一集看循环神经网络和 LSTM，怎么处理有先后顺序的数据？</p>
+      </details>
+    </figure>
+
+    <p>上一集的多层感知机是全连接的：把图像摊平成向量，每个输出都连上全部输入。这在图像上行不通——先是<strong>参数爆炸</strong>（$285\times350$ 的输入、$1000$ 个隐藏神经元约 $10^8$ 个参数、400 MB），再是<strong>平移敏感</strong>（物体挪一点，输出全变）。CNN 的做法是把对图像的先验直接写进结构：<strong>局部感受野</strong>、<strong>权值共享</strong>、<strong>下采样</strong>。</p>
+
+    <h2 id="conv">1. 卷积：局部感受野与权值共享</h2>
+
+    <p><strong>局部感受野</strong>：决定一个特征的往往只是相邻的一小块像素，神经元不必看全图。于是用一个小卷积核 $K\times K$ 在图像上滑动，每个位置只和它覆盖的窗口做点积：</p>
+
+    <p>$$y[i,j]=\sum_{m}\sum_{n} x[i+m,\;j+n]\,k[m,n]. $$</p>
+
+    <p>算出的结果排成一张<strong>特征图</strong>。同一个核扫过全图，就是<strong>权值共享</strong>：权重只存一份，它专门检测某种模式（竖直边缘、某个方向的明暗变化），模式出现在哪就在哪响应。相比全连接，参数从「输入的像素数 × 神经元数」降到「核大小 + 偏置」。</p>
+
+    <h2 id="channels">2. 多通道与输出尺寸</h2>
+
+    <p>实际的一层有很多卷积核：每个核输出一个通道的特征图，堆成 $H'\times W'\times C_{\text{out}}$ 的立体特征块。每个核的通道数要和输入对齐（彩色图是 3 通道），核的个数决定输出通道数：</p>
+
+    <p>$$H'=\left\lfloor\frac{H-K+2P}{S}\right\rfloor+1,\qquad \text{参数量}=(K\times K\times C_{\text{in}}+1)\times C_{\text{out}}. $$</p>
+
+    <p>$K$ 核大小、$P$ 填充、$S$ 步长。填充保住边缘信息，步长越大输出越小。例：96 个 $3\times3\times3$ 的核共 $(27+1)\times96=2688$ 个参数——同样连接规模的全连接层要上亿个。</p>
+
+    <h2 id="pool">3. 激活与池化：卷积块</h2>
+
+    <p>卷积后面接 <strong>ReLU</strong> 做非线性，再接<strong>池化</strong>：在一个小窗口里取最大值（max pooling）或平均值（avg pooling），把特征图缩小一圈。池化不学习参数，却能把尺寸减半、扩大下一层的感受野，特征在小范围平移时保持稳定。</p>
+
+    <p><strong>卷积 → 激活 → 池化</strong> 叠成基本块：尺寸越来越小、通道越来越多；最后压成向量，接全连接和 Softmax 输出类别。</p>
+
+    <h2 id="why">4. 三条先验的收益</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>先验</th><th>做法</th><th>收益</th></tr></thead>
+        <tbody>
+          <tr><td>局部感受野</td><td>每个神经元只看一小块窗口</td><td>参数大幅减少</td></tr>
+          <tr><td>权值共享</td><td>同一个核扫全图，权重只存一份</td><td>参数共享、平移等变</td></tr>
+          <tr><td>下采样（池化）</td><td>小窗口取最大/平均</td><td>降尺寸、扩大感受野、位置更稳</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>层层堆叠之后学到<strong>分层表征</strong>：浅层是边缘和颜色，中层拼成部件，深层组合成物体。参数量对比：全连接约 1 亿，卷积 96 个 $3\times3\times3$ 核只有 2688。</p>
+
+    <h2 id="train">5. 训练：损失、SGD 与反传</h2>
+
+    <p>训练和全连接网络一样：分类配 Softmax + 交叉熵，回归配平方误差（MSE）；用随机梯度下降（SGD），每次取一小批样本（mini-batch）估梯度，更新全部参数。反向传播对卷积同样成立：共享的核在每个位置用的是同一个权重，所以它的梯度是<strong>所有滑动位置梯度之和</strong>。再配上动量、Adam、学习率调度让训练更稳。</p>
+
+    <h2 id="tricks">6. 深层三件套：小核、BN、残差</h2>
+
+    <p>层数一多，梯度消失 / 爆炸，深层反而更难训。三个关键设计：</p>
+    <ul>
+      <li><strong>3×3 小核堆叠</strong>：两层 $3\times3$ 的感受野等于 $5\times5$，三层等于 $7\times7$；一个 $7\times7$ 核要 49 个参数，三个 $3\times3$ 只要 $27$ 个，还多了两层非线性（更多 ReLU）。</li>
+      <li><strong>批归一化（Batch Normalization）</strong>：把每层输入拉回均值 0、方差 1，训练更稳、学得更快。</li>
+      <li><strong>残差连接（Residual Learning）</strong>：每块学 $F(x)$，输出 $x+F(x)$——捷径把输入直接加过来，绕开深层堆叠，上百层也能训得动。</li>
+    </ul>
+
+    <h2 id="classic">7. 经典网络：AlexNet、VGG、ResNet</h2>
+
+    <p><strong>AlexNet（2012）</strong>：8 层（5 卷积 + 3 全连接），约 6000 万参数，用 ReLU、最大池化、Dropout；首层 $11\times11$ 大核、步长 4，$227\to55\to27\to13$，末端特征图 $13\times13$。在 ImageNet（140 万张图、1000 类）上一战成名。</p>
+
+    <p><strong>VGG-16</strong>：13 卷积 + 3 全连接，全部改用 $3\times3$ 小核堆叠，$224\to112\to56\to28\to14$，越堆越深。<strong>ResNet</strong> 加上残差连接，让 152 层也能训练，ImageNet 前五错误率超越人类。</p>
+
+    <h2 id="regular">8. 正则与数据增广</h2>
+
+    <p>参数多、数据少就会过拟合：训练集背熟，换一批新图就不行。常用手段：<strong>Dropout</strong> 训练时随机丢掉一部分神经元，逼网络不依赖单个节点；<strong>权重衰减</strong>（L2）把权重压小；<strong>早停</strong>看验证集及时停；<strong>模型集成</strong>把多个模型的预测平均；<strong>数据增广</strong>用平移、裁剪、翻转、旋转、加噪让模型见到足够多的变化，自然学到平移与形变的不变性。</p>
+
+    <h2 id="app">9. 用起来：迁移、检测与搜索</h2>
+
+    <p>训练好的 CNN 很少从零用：拿大数据集上预训练的模型，换掉最后一层，用自己的小数据<strong>微调</strong>，就是迁移学习（Fine-tuning）。版图也不止分类：给每个像素分类是<strong>语义分割</strong>，找框加识别是<strong>物体检测</strong>，现在还能按提示分割任意物体（SAM）。连结构本身都能搜：<strong>神经架构搜索</strong>（NAS）在搜索空间里训练候选、排序反馈、迭代，自动找出更好的结构。可解释性上，浅层滤波器能看出边缘与颜色，感受野越深越大。</p>
+
+    <h2 id="summary">10. 小结</h2>
+
+    <p>这一集：卷积用局部感受野和权值共享提取特征，池化降维、扩大感受野；三条先验让图像处理参数少又稳。训练靠反向传播和随机梯度下降；深层靠 3×3 小核、批归一化、残差连接训得动，靠 Dropout 和数据增广防过拟合。下一集：循环神经网络与 LSTM，处理有先后顺序的数据。</p>
+</main>
