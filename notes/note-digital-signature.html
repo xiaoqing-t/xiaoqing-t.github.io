@@ -1,0 +1,251 @@
+<!--note-page
+{"pageTitle": "数字签名：私钥签，公钥验 · 学习笔记", "pageDescription": "数字签名用私钥签名、公钥验证，签名绑定文件且任何人都能验证，补上了对称 MAC 无法向第三方证明、也无法防抵赖的短板。安全目标是存在性不可伪造（EUF-CMA）。裸 RSA 签名 S=M^d 有存在性伪造与乘法同态，必须先哈希（256 位摘要）再按 PKCS#1 填充到模长并由验证者严格解析，否则 e=3 可被开立方根伪造。DSA 每次签名选随机 k，泄露或重用就泄露私钥（PS3 事故）；ECDSA 搬到椭圆曲线，SM2 用 Z_A 把身份、曲线与公钥哈希进签名。公钥本身还会被替换，分发靠证书：CA 用私钥签发的证书把身份与公钥绑定，一级验一级构成证书链，根 CA 是信任根，并需检查有效期与吊销（CRL/OCSP）。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">密码学与信息安全基础 · 第 4 集</p>
+    <h1>数字签名：私钥签，公钥验</h1>
+
+    <blockquote>
+      上一集讲完公钥密码，最后留下一个难题：你手里的公钥，<b>真的是那个人的吗</b>？数字签名先回答“这份文件是谁签的”：<strong>私钥签名、公钥验证</strong>，签名绑在文件上，任何人都能查、谁都不能伪造。它补上了对称 MAC 的短板——MAC 双方都能算，没法向第三方证明，也防不了抵赖。然后再用<strong>证书</strong>回答“公钥属于谁”。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/sig-poster.jpg">
+        <source src="media/sig-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/sig-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/sig-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 4 分 53 秒 · 有口播和字幕：从裸 RSA 的漏洞，到哈希填充、DSA 随机数、SM2 与证书链</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>上一集最后留了个难题：你怎么知道手里这把公钥，真的属于那个人？</p>
+        <p>数字签名给出证据：私钥签名，公钥验证，签名死死绑在文件上，第三方也能查。</p>
+        <p>它比消息认证码多走了一步：不能伪造，还能防抵赖。</p>
+        <p>一个签名体制由两个算法组成：私钥算出签名，公钥把消息和签名验成零或一。</p>
+        <p>安全目标是存在性不可伪造：攻击者能看很多签名，却造不出一个没签过的新消息的签名。</p>
+        <p>这补上了对称认证码的短板：认证码双方都能算，没法向第三方证明是谁发的。</p>
+        <p>最直接的想法是照搬 RSA 解密：签名 S 等于 M 的 d 次方，验证时检查 S 的 e 次方等不等于 M。</p>
+        <p>但裸 RSA 有代数漏洞：随便拿一个数 S，求一次公钥幂，就对应一条合法消息，存在性伪造太容易。</p>
+        <p>还有乘法同态：两个签名相乘就是乘积的签名；别人拿像密文的数来求你签，也不能签。</p>
+        <p>工程做法是先哈希、再填充、最后做私钥运算：不管文件多长，签的只是它的指纹。</p>
+        <p>摘要压缩到二百五十六位，再按 PKCS 一的格式填充到模长，才拿去求 d 次方。</p>
+        <p>填充不能省：验证必须严格检查整段格式，否则小指数 e 等于三时，开个立方根就能伪造。</p>
+        <p>另一条路线是 DSA：在模 p 的群里选素数 q 和生成元 g，公钥是 y 等于 g 的 x 次方。</p>
+        <p>签名每次选一个随机数 k，算出 r 和 s 两个分量；验证用 r、s 和摘要重拼 g 的指数，看能不能还原 r。</p>
+        <p>它只签摘要，而且是概率签名：同一条消息，每次签出来的结果都不一样。</p>
+        <p>但是那个随机数 k，泄露就等于泄露私钥；两条签名用了同一个 k，方程一联立，私钥就解出来了。</p>
+        <p>索尼的 PS 三就栽在这里：随机数实现出了岔子，固件签名的主密钥被直接反推出来。</p>
+        <p>算法写对了不算完，随机数怎么生成，才是签名的命门。</p>
+        <p>把 DSA 搬到椭圆曲线上就是 ECDSA，钥匙更短、速度更快。</p>
+        <p>国产的 SM2 看起来像，其实不是改名：它先把用户身份、曲线和公钥一起哈希成 Z_A，再参与签名。</p>
+        <p>身份绑进了算式里，同一把密钥换一个身份，签名就对不上。</p>
+        <p>签名本身再安全，还有一个前提：验证用的公钥，真的是签名者的。</p>
+        <p>公钥替换攻击很简单：攻击者把甲的请求换成自己的公钥发给乙，两头都聊得通，钥匙已经被偷梁换柱。</p>
+        <p>公钥怎么分发？公开发布太不靠谱，公开目录和在线授权总有瓶颈，最后靠的是证书。</p>
+        <p>证书就是 CA 签过名的一张纸：里面写着姓名、公钥和有效期，末尾是 CA 的签名。</p>
+        <p>验证者用 CA 的公钥验签，就相信这把公钥属于这个人；一级验一级，构成证书链，根是最底层的信任。</p>
+        <p>证书会过期、也会被吊销，所以浏览器里每一把 HTTPS 小锁，背后都走完了一整条验证。</p>
+        <p>签名不止用于加密通信：软件发布、电子合同、区块链，都是先验签名再用数据。</p>
+        <p>还有盲签名、群签名、门限签名这些变体：前者签得不知道内容，后者要凑够人数才能签。</p>
+        <p>量子计算机来了，RSA 和 ECC 签名会被攻破，签名正迁移到抗量子的格密码，比如 ML DSA。</p>
+        <p>这一集：签名用私钥签、公钥验；裸 RSA 不行，要先哈希再填充；DSA 和 ECDSA 怕随机数重用；SM2 把身份绑进签名。</p>
+        <p>而公钥属于谁，要靠 CA 签发的证书链来证明。</p>
+        <p>下一集，把对称、公钥、签名和证书拼进真实协议，看一次安全连接是怎样建立的。</p>
+      </details>
+    </figure>
+
+    <p>公钥密码解决了“钥匙怎么送”，但还留下两件事没做：一是<strong>证明一条消息确实出自某人</strong>，二是<strong>证明一把公钥确实属于某人</strong>。这一集分别用数字签名和证书回答它们；两者都建立在同一个不对称之上——私钥只有一个人有，公钥谁都能拿。</p>
+
+    <h2 id="why">0. 为什么需要数字签名</h2>
+
+    <p>对称的 MAC 能防篡改、能认证，但它有两个天生的局限：<strong>双方共享同一把密钥</strong>，所以对方也能造出合法的 MAC，没法向第三方证明“这条是甲发的”；而且 MAC 只能证明“持有密钥的人发的”，抵赖起来说不清。数字签名要求三件事：</p>
+
+    <ul>
+      <li><strong>绑定文件</strong>：签名依赖被签消息的比特，改一个字就验不过；</li>
+      <li><strong>只有本人能签，任何人都能验</strong>：签名用私钥，验证用公钥，第三方也能独立验证；</li>
+      <li><strong>不可伪造</strong>：在计算意义下，伪造一个有效签名不可行；</li>
+    </ul>
+
+    <p>注意“不可否认”不是纯数学保证，还要靠身份绑定、私钥保护和制度环境。</p>
+
+    <h2 id="model">1. 签名体制与 EUF-CMA</h2>
+
+    <p>签名体制由两个算法组成：</p>
+
+    <p>$$S=\mathrm{Sig}_{sk}(M),\qquad \mathrm{Ver}_{pk}(M,S)\in\{0,1\}.$$</p>
+
+    <p>安全目标是<strong>存在性不可伪造</strong>（EUF-CMA）：攻击者知道公钥，可以向签名者查询一堆消息的合法签名，但最终输出一对 $(M^*,S^*)$，其中 $M^*$ 是没签过的新消息——成功的概率必须可忽略。注意攻击者可以“看过很多签名”，所以签名方案必须经得起选择消息攻击。</p>
+
+    <h2 id="rsa">2. 裸 RSA 签名的问题</h2>
+
+    <p>最直接的想法是照搬 RSA 解密：私钥 $d$ 签名，公钥 $e$ 验证：</p>
+
+    <p>$$S\equiv M^{d}\pmod n,\qquad \mathrm{Ver}:\;S^{e}\equiv M\pmod n.$$</p>
+
+    <p>但裸 RSA 有严重的代数可塑性：</p>
+
+    <ul>
+      <li><strong>存在性伪造</strong>：随便挑一个数 $S$，令 $M:=S^{e}\bmod n$，$(M,S)$ 就是一对合法签名——不用私钥也能造；</li>
+      <li><strong>乘法同态</strong>：$M_1^{d}\cdot M_2^{d}=(M_1M_2)^{d}$，两个签名相乘就是乘积的签名；</li>
+      <li><strong>诱骗签名</strong>：攻击者拿一个“像密文”的数来求你签，签了就等于替他做了一次私钥运算（解密）。</li>
+    </ul>
+
+    <p>结论：不能直接对原文签，也不能对别人递来的数直接签。</p>
+
+    <h2 id="hash">3. 先哈希，再填充，最后签</h2>
+
+    <p>工程做法是<strong>哈希后签名</strong>（hash-then-sign）：先算摘要 $H(M)$（如 256 位），再按 <strong>PKCS#1</strong> 的格式（DigestInfo）填充到模长 $n$ 的位数，最后才对它做私钥运算。这样做同时解决三个问题：</p>
+
+    <ul>
+      <li>文件再长也只签固定长度的指纹，私钥运算只做一次；</li>
+      <li>填充把结构打散，拆掉了乘法同态；</li>
+      <li>验证者必须<strong>严格解析整段格式</strong>：如果只比较一部分，指数 $e=3$ 时攻击者可以构造 $x^{3}=D^{*}$ 开立方根伪造签名。</li>
+    </ul>
+
+    <p>现代方案进一步用带随机盐的 <strong>PSS</strong> 填充；签名始终作用在 $H(M)$ 的编码上，而不是 $M$ 本身。</p>
+
+    <h2 id="dsa">4. DSA 与随机数 k</h2>
+
+    <p>DSA（DSS 采用的算法）的安全性基于离散对数，只签摘要，并且是<strong>概率签名</strong>。全局参数 $(p,q,g)$，私钥 $x$，公钥 $y\equiv g^{x}\pmod p$。对消息摘要 $H(M)$ 选随机数 $k$：</p>
+
+    <p>$$r\equiv (g^{k}\bmod p)\bmod q,\qquad s\equiv k^{-1}\big(H(M)+x\,r\big)\bmod q.$$</p>
+
+    <p>签名为 $(r,s)$。验证者算 $w=s^{-1}$、$u_1=H(M)w$、$u_2=r\,w$，检查</p>
+
+    <p>$$v\equiv (g^{u_1}y^{u_2}\bmod p)\bmod q\;\overset{?}{=}\;r.$$</p>
+
+    <p><strong>随机数 $k$ 是命门</strong>：$k$ 泄露，私钥立刻被算出；两条签名用了同一个 $k$，两式相减就能解出</p>
+
+    <p>$$k\equiv (H_1-H_2)(s_1-s_2)^{-1}\pmod q,$$</p>
+
+    <p>再代回去解出 $x$。索尼 PS3 的固件签名事故（2010）就是 ECDSA 的随机数写成了常数，主密钥被反推。算法正确不等于实现安全。</p>
+
+    <h2 id="sm2">5. ECDSA 与 SM2</h2>
+
+    <p>把 DSA 搬到椭圆曲线点群上就是 <strong>ECDSA</strong>：$r=x_1\bmod n$，$s=k^{-1}(H(m)+d\,r)\bmod n$，钥匙更短、速度更快。国产的 <strong>SM2</strong> 看起来像，其实不是改名：它先计算</p>
+
+    <p>$$Z_A=H(\text{身份}\parallel\text{曲线}\parallel\text{公钥}),\qquad e=H(Z_A\parallel M),$$</p>
+
+    <p>$$r=(e+x_1)\bmod n,\qquad s=(1+d)^{-1}(k-r\,d)\bmod n.$$</p>
+
+    <p>身份、曲线参数和公钥一起哈希进 $Z_A$ 再参与运算——<strong>身份绑进了算式</strong>，同一把密钥换一个身份，签名就对不上。</p>
+
+    <h2 id="pubkey">6. 公钥属于谁：替换攻击与分发</h2>
+
+    <p>签名再安全也有一个前提：验证用的公钥，真的是签名者的。最简单的攻击是<strong>公钥替换</strong>（插入攻击）：甲把 $PK_A$ 发给乙，中间人把它换成自己的 $PK_M$，乙用 $PK_M$ 加密会话密钥，中间人解开后再用 $PK_A$ 转发给甲——两头都以为在直接通信。</p>
+
+    <p>公钥分发的几条路：</p>
+
+    <ul>
+      <li><strong>公开发布</strong>：贴在论坛或消息后面，谁都能伪造；</li>
+      <li><strong>公开可访问目录</strong>：可信目录保存 {姓名, 公钥}，但管理员一旦被攻破就能伪造任何人；</li>
+      <li><strong>在线公钥授权</strong>：每次向管理员要公钥，管理员用私钥签名回复；但管理员是瓶颈，也容易遭拒绝服务攻击；</li>
+      <li><strong>公钥证书</strong>：CA 把公钥和身份签在一起，通信双方直接交换证书，不用每次找管理员。</li>
+    </ul>
+
+    <h2 id="cert">7. 公钥证书与 PKI</h2>
+
+    <p>证书就是 CA 签过名的一张纸：</p>
+
+    <p>$$C_A=\mathrm{Sig}_{SK_{CA}}[\,\text{时间},\;ID_A,\;PK_A\,].$$</p>
+
+    <p>任何人都能用 CA 的公钥验签，从而相信这把公钥属于 $ID_A$；只有 CA 能签发和更新证书。<strong>证书链</strong>是一级验一级：根 CA 签中间 CA，中间 CA 签站点证书，最底层的根 CA 是信任锚。验证时还要检查名称、有效期、用途、策略与吊销状态（<strong>CRL</strong> / <strong>OCSP</strong>）——证书会过期，私钥泄露后要挂失。浏览器里每一把 HTTPS 小锁，背后都走完了这整条验证。</p>
+
+    <h2 id="more">8. 变体与后量子</h2>
+
+    <p>签名不只在加密通信里用：软件发布、电子合同、区块链，都是先验签名再用数据。还有一批变体：<strong>盲签名</strong>（签名者不知道内容、事后不可追踪）、<strong>群签名</strong>（群内匿名、可追溯）、<strong>门限签名</strong>（凑够人数才能签）、代理签名、多重签名等。量子计算机面前，RSA 和 ECC 签名都会被 Shor 算法攻破，正在向抗量子的格密码签名（如 ML-DSA）迁移。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集：签名用私钥签、公钥验，目标是存在性不可伪造；裸 RSA 有存在性伪造和乘法同态，要先哈希再按固定格式填充并严格验证；DSA/ECDSA 是概率签名，随机数 $k$ 重用就等于交出私钥；SM2 把身份绑进 $Z_A$。而公钥属于谁，要靠 CA 签发的证书链来证明。下一集，把对称、公钥、签名和证书拼进真实协议，看一次安全连接是怎样建立的。</p>
+</main>
