@@ -1,0 +1,232 @@
+<!--note-page
+{"pageTitle": "神经网络与反向传播 · 学习笔记", "pageDescription": "从感知机到多层感知机：加权和加阶跃的神经元，感知机准则与收敛定理，异或问题与隐藏层换表示，通用近似定理；前向传播 z=W a+b、a=f(z)；输出层与损失函数（Sigmoid/Softmax 配交叉熵、线性输出配平方误差）；反向传播的链式法则：输出层局部梯度 δ=-(d-f)f(1-f)、隐藏层 δ_i^(j)=f(1-f)Σ w δ_k^(j+1)，一次前向一次反向更新全部权重；Sigmoid 导数不超过 0.25 导致梯度消失，ReLU 解决；训练的非凸、随机初始化与动量/Adam；L2 权重衰减、Dropout、早停、数据增广；为什么深：分层表征与参数效率，CNN 的局部感受野、权值共享、下采样。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 4 集</p>
+    <h1>神经网络与反向传播</h1>
+
+    <blockquote>
+      前三集从 EM、PCA 到逻辑回归与 SVM，特征要么手工设计，要么靠核函数隐式升维，外面套一个线性模型。这一集换一种思路：<strong>让网络自己从数据里学特征</strong>。从单个神经元（感知机）出发，搭出多层感知机，再用<strong>反向传播</strong>把整张网络训练起来。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/nn-poster.jpg">
+        <source src="media/nn-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/nn-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/nn-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 5 分 19 秒 · 有口播和字幕：从感知机到多层感知机，前向传播、链式法则、ReLU 与正则化</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前面三集，从回归到支持向量机，我们都在手工设计特征，再用一个线性模型去分。</p>
+        <p>这一集换一种思路：不再手写核函数，而是让网络自己从数据里学出特征。</p>
+        <p>从单个神经元开始，搭出多层感知机，再用反向传播把整张网络训练起来。</p>
+        <p>最简单的神经元叫感知机：把输入加权求和，超过阈值就输出一，否则输出零。</p>
+        <p>如果分错了，就让权重朝着这个样本的方向挪一步：w 加上 η 乘 y 乘 x。</p>
+        <p>感知机收敛定理说：数据线性可分，它一定在有限步内分开；线性不可分，它就永远震荡。</p>
+        <p>可是单个感知机只能画一条直线：异或问题里，同类的两个点在对角线上，怎么画都分不开。</p>
+        <p>办法是叠一层：隐藏层先把输入变成新的特征，输出层再做线性划分，异或就解开了。</p>
+        <p>这就是多层感知机；通用近似定理告诉我们，只要隐藏神经元足够多，一层隐藏层就能逼近任意连续函数。</p>
+        <p>来看多层网络怎么算：每一层先把上一层的输出加权求和，再过一个非线性的激活函数。</p>
+        <p>写成矩阵就是 z 等于 W 乘 a 加 b，a 等于 f 括号 z；一层接一层，从输入传到输出。</p>
+        <p>这一层的输出，就是下一层的输入；中间那些层叫隐藏层，它们把原始数据变成更容易分开的表示。</p>
+        <p>输出层用什么函数，取决于任务：二分类用 Sigmoid，多分类用 Softmax，回归就直接输出线性值。</p>
+        <p>损失函数来自最大似然：配 Sigmoid 或 Softmax 时用交叉熵，配线性输出时用平方误差。</p>
+        <p>整个网络就是一个巨大的复合函数：输入进去，输出一个预测，和真实标签一比，就得到误差。</p>
+        <p>训练靠梯度下降，但参数藏在好多层里，怎么算梯度？靠反向传播，也就是链式法则。</p>
+        <p>先看输出层：误差对输出的导数，乘以激活函数的导数，得到局部梯度 δ。</p>
+        <p>以 Sigmoid 加平方误差为例，局部梯度就是负的括号 d 减 f，乘上 f 乘一减 f；权重沿着梯度反方向更新。</p>
+        <p>隐藏层没有直接的目标值，它的梯度只能从后面传回来。</p>
+        <p>每个隐藏神经元的局部梯度，等于它自己的激活导数，乘以所有下游神经元局部梯度的加权和。</p>
+        <p>误差从输出层一层层往输入层反传，每层的梯度只用到后一层的结果，这就是反向传播，一次前向、一次反向就能更新全部权重。</p>
+        <p>为什么激活函数这么关键？Sigmoid 的导数最大只有四分之一，层数一多，连乘之后梯度就指数级衰减，这叫梯度消失。</p>
+        <p>换成 ReLU：正半轴导数恒等于一，负半轴输出零，既不消失，计算也便宜，成了隐藏层的默认选择。</p>
+        <p>输出层按任务选：二分类 Sigmoid，多分类 Softmax，回归用线性；损失也相应选交叉熵或平方误差。</p>
+        <p>多层网络不是凸的，梯度下降可能掉进局部极小；实践中靠随机初始化、动量、自适应学习率来帮它跑得更好。</p>
+        <p>更常见的问题是过拟合：参数比数据多得多，网络会把噪声也背下来；所以要正则化，在损失里加权重衰减。</p>
+        <p>还有三件常备武器：Dropout 随机丢掉一部分神经元，早停看验证集及时收手，数据增广让模型见到更多变化。</p>
+        <p>那为什么还要深？因为深度带来分层表征：浅层学边缘和纹理，中层拼成部件，深层组合成物体。</p>
+        <p>浅而宽的网络理论上也能逼近任意函数，但某些函数它需要指数级的神经元；深度的优势是参数效率。</p>
+        <p>对图像这种数据，全连接参数太多，于是有了卷积网络的三条先验：局部感受野、权值共享、下采样。</p>
+        <p>这一集：神经元是加权和加非线性；多层靠前向传播算出预测，靠反向传播用链式法则更新每一层的权重。</p>
+        <p>深层网络怕梯度消失就用 ReLU，怕过拟合就用正则、Dropout、早停和数据增广。</p>
+        <p>下一集是卷积神经网络：局部感受野、权值共享、池化，这三条先验怎么改变了图像识别？</p>
+      </details>
+    </figure>
+
+    <p>前面几集的模型都可以写成「<strong>特征 + 线性模型</strong>」：特征是手工设计的，或者靠核技巧隐式升维。神经网络把这个分工也交给了数据：一层层可调的权重自己学出中间表示。这一集的主线是<strong>神经元 → 多层网络 → 前向传播 → 损失 → 反向传播 → 激活函数与训练技巧 → 深度</strong>。</p>
+
+    <h2 id="perceptron">1. 从感知机出发：加权和 + 阶跃</h2>
+
+    <p>最简单的神经元是<strong>感知机</strong>：把输入加权求和，超过阈值就输出 1，否则输出 0：</p>
+
+    <p>$$y=f\big(w^\top x+w_0\big),\qquad f(s)=\begin{cases}1,& s\ge 0\\ 0,& s<0\end{cases} $$</p>
+
+    <p>训练用<strong>感知机准则</strong>：只统计被分错的样本 $\mathcal{M}$，让它们的「错分程度」之和最小：</p>
+
+    <p>$$E(w)=-\sum_{n\in\mathcal{M}} w^\top x_n y_n. $$</p>
+
+    <p>对误分类样本做随机梯度下降，就是把它往自己这边拉一步：</p>
+
+    <p>$$w^{t+1}=w^t+\eta\,y_n x_n. $$</p>
+
+    <p><strong>感知机收敛定理</strong>：如果训练数据线性可分，感知机学习算法一定能在有限步内找到精确解；如果线性不可分，它永远不会收敛、一直震荡。</p>
+
+    <h2 id="mlp">2. 异或与多层感知机</h2>
+
+    <p>单个感知机只能画一条直线。异或（XOR）的两类点落在正方形的对角线上，任何一条直线都分不开。办法是叠一层：<strong>隐藏层</strong>先把输入变成新的特征，输出层再做线性划分，异或就解开了。</p>
+
+    <p>这就是<strong>多层感知机</strong>（MLP）：输入层 → 隐藏层（一个或多个）→ 输出层。它有一个很强的理论保证——<strong>通用近似定理</strong>：只要隐藏神经元足够多、激活函数不是多项式，一层隐藏层就能以任意精度逼近任意连续函数。但反过来，有些函数浅而宽的网络需要指数级数量的神经元；深度的优势在于<strong>参数效率</strong>。</p>
+
+    <h2 id="forward">3. 前向传播</h2>
+
+    <p>多层网络从输入到输出逐层计算：每一层先做线性加权求和，再过非线性激活函数。用矩阵写出来：</p>
+
+    <p>$$z^{(l)}=W^{(l)}a^{(l-1)}+b^{(l)},\qquad a^{(l)}=f\big(z^{(l)}\big). $$</p>
+
+    <p>这一层的输出 $a^{(l)}$ 就是下一层的输入；输入层记作 $a^{(0)}=x$。隐藏层做的事，是把原始输入逐层变换成更容易预测、线性可分的<strong>表示</strong>。整个网络就是一个巨大的复合函数：输入进去，输出预测。</p>
+
+    <h2 id="loss">4. 输出层与损失函数</h2>
+
+    <p>输出层用什么单元、配什么损失，由任务决定，背后的原则是最大似然：</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>任务</th><th>输出单元</th><th>常用损失</th></tr></thead>
+        <tbody>
+          <tr><td>二分类</td><td>Sigmoid</td><td>交叉熵（负对数似然）</td></tr>
+          <tr><td>多分类</td><td>Softmax</td><td>交叉熵（负对数似然）</td></tr>
+          <tr><td>回归</td><td>线性输出</td><td>平方误差（MSE）</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>损失衡量预测与真实标签的差距：交叉熵是负对数似然，预测越自信地错、罚得越重；平方误差对应高斯噪声假设下的似然。</p>
+
+    <h2 id="backprop">5. 反向传播：链式法则</h2>
+
+    <p>训练靠梯度下降，但参数藏在好多层里，梯度怎么算？靠<strong>反向传播</strong>——把链式法则从输出层一路用到输入层。</p>
+
+    <p><strong>输出层先算。</strong>平方误差 $\varepsilon=\tfrac12(d-f)^2$，令局部梯度 $\delta=\partial\varepsilon/\partial s$：</p>
+
+    <p>$$\delta=-(d-f)\,f(1-f),\qquad W\leftarrow W+\eta\,\delta\,X. $$</p>
+
+    <p>$\delta$ 把“错多少”翻译成“这一层该改多少”：残差 $d-f$ 乘以激活导数 $f(1-f)$，再乘输入就得到权重更新量。</p>
+
+    <p><strong>隐藏层从后往前传。</strong>隐藏神经元没有直接的目标值，它的局部梯度等于自己的激活导数，乘以所有下游神经元局部梯度的加权和：</p>
+
+    <p>$$\delta_i^{(j)}=f\,(1-f)\sum_k w_{ki}^{(j+1)}\,\delta_k^{(j+1)},\qquad W_i^{(j)}\leftarrow W_i^{(j)}+\eta\,\delta_i^{(j)}X^{(j-1)}. $$</p>
+
+    <p>误差从输出层一层层往输入层反传，每层只依赖后一层的结果。这也是<strong>反向模式自动微分</strong>：一次前向 + 一次反向，梯度代价与参数个数同阶。</p>
+
+    <h2 id="act">6. 激活函数与梯度消失</h2>
+
+    <p>Sigmoid 的导数 $f(1-f)$ 最大只有 $1/4$，层数一多，连乘之后梯度指数级衰减，这叫<strong>梯度消失</strong>：越靠前的层梯度越小、学不动。</p>
+
+    <p><strong>ReLU</strong> 解决这个问题：$f(z)=\max(0,z)$，正半轴导数恒为 1、负半轴输出 0，既不衰减、计算也便宜，成了隐藏层的默认选择（及其变体）。输出层仍按任务选：二分类 Sigmoid、多分类 Softmax、回归线性。</p>
+
+    <h2 id="train">7. 训练问题与正则化</h2>
+
+    <ul>
+      <li><strong>非凸：</strong>梯度下降可能停在局部极小。对策：随机初始化（打破对称）、动量、Adam 等自适应学习率——实践中不一定是问题。</li>
+      <li><strong>过拟合：</strong>参数比数据多得多，网络会把噪声也背下来。对策：在损失里加 <strong>L2 正则</strong>（权重衰减）$\tilde{E}=E+\tfrac{\lambda}{2}\|W\|^2$；<strong>Dropout</strong> 训练时随机丢掉一部分神经元，逼网络不依赖个别节点；<strong>早停</strong>看验证集误差回升就停；<strong>数据增广</strong>（平移、裁剪、翻转、加噪）让模型见到更多变化、获得不变性。</li>
+    </ul>
+
+    <h2 id="deep">8. 为什么深：分层表征</h2>
+
+    <p>深度带来<strong>分层表征</strong>：浅层学边缘、方向、纹理，中层拼成部件，深层组合成物体。浅而宽的网络理论上也能逼近任意函数，但某些函数浅层需要指数级神经元；深层用更少的参数表达更复杂的函数。对图像这种数据，全连接参数太多，于是有了卷积网络的<strong>三条先验</strong>：局部感受野、权值共享、下采样（池化）——下一集。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集：神经元 = 加权和 + 非线性激活；多层网络靠前向传播算出预测，靠反向传播用链式法则更新每一层的权重；深层怕梯度消失用 ReLU，怕过拟合用 L2、Dropout、早停与数据增广。分层表征 + 端到端梯度，就是深度学习的起点。下一集：卷积神经网络。</p>
+</main>
