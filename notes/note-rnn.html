@@ -1,0 +1,226 @@
+<!--note-page
+{"pageTitle": "循环神经网络与 LSTM：把记忆放进循环 · 学习笔记", "pageDescription": "序列数据有先后顺序：固定窗口全连接长度一变就重来，且没有记忆。RNN 引入隐藏状态 h_t = tanh(W x_t + U h_{t-1} + b)，同一组权重按时间复用，按时间展开成一条计算链；输出 y_t = softmax(V h_t)。四种形式：等长多对多（序列标注）、多对一（序列分类）、一对多（看图说话）、多对多不等长（编码器-解码器，机器翻译）。训练用沿时间反向传播 BPTT：各步损失求和，梯度沿展开链反复乘权重与激活导数，导致梯度消失/爆炸；对策是梯度裁剪与截断反传。长依赖问题引出 LSTM：细胞状态 C_t = f_t⊙C_{t-1} + i_t⊙C̃_t，遗忘门、输入门、输出门三个门控，加性更新让梯度沿细胞状态直通，缓解梯度消失；GRU 只有重置门与更新门。双向 RNN 拼接前向与后向状态，多层堆叠，ELMo 用双向 LSTM 预训练上下文词向量。应用：语言模型、seq2seq 机器翻译、CNN+LSTM 看图说话；局限是串行无法并行，下一步是注意力与 Transformer。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 6 集</p>
+    <h1>循环神经网络与 LSTM：把记忆放进循环</h1>
+
+    <blockquote>
+      前几集处理的是图像和表格，没有先后之分；语言、语音却是<strong>序列</strong>：顺序一变，意思就全变。固定窗口的全连接长度一变就得重来，而且没有记忆。这一集看<strong>循环神经网络</strong>（RNN）怎么用一个隐藏状态沿时间流动地处理序列，又怎么被<strong>LSTM</strong>的细胞状态与三个门把记忆传得更远。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/rnn-poster.jpg">
+        <source src="media/rnn-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/rnn-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/rnn-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 6 分 13 秒 · 有口播和字幕：从序列与循环单元、沿时间反传，到 LSTM 三门、GRU、双向与 ELMo</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前几集处理的是图像和表格，没有先后之分。可语言、语音都是序列：顺序一变，意思就全变了。</p>
+        <p>如果还用固定窗口的全连接：输入长度一变，网络就得重来；而且每个位置各自看，没有记忆，前面读过的信息留不到后面。</p>
+        <p>办法很自然：给网络加一个隐藏状态，每读一步就更新一次，像流水线一样把前面读到的内容带到下一步。这就是循环神经网络。</p>
+        <p>循环神经网络的核心只有一个公式：新的隐藏状态，由当前输入和上一步的隐藏状态一起决定。</p>
+        <p>当前输入乘一组权重，上一步的记忆乘另一组权重，加起来过双曲正切，就得到这一步的状态；要输出，再接一层线性变换加 Softmax。</p>
+        <p>关键是同一组权重在每个时间步反复用。把循环按时间摊开，就是一条很深的链：参数不随序列长度增加，链的每一节都共享同一套参数。</p>
+        <p>按输入和输出的形式，循环网络有几种常见用法。</p>
+        <p>每个位置都输出，就是等长的序列标注，比如给每个词标词性；只在最后输出一个结果，就是序列分类，比如判断一句话的情感。</p>
+        <p>反过来，从一张图生成整段文字是看图说话；把一句话编码成向量再解码成另一种语言，就是序列到序列，输入输出长度可以不同。</p>
+        <p>训练循环网络，还是反向传播，只不过要沿着时间轴往回传，所以叫沿时间反向传播。</p>
+        <p>每个时间步的输出都有损失，总和就是整条序列的损失；梯度沿着展开的链一步步展开，中间不断乘上权重矩阵和激活函数的导数。</p>
+        <p>乘的次数一多，梯度就会指数衰减或爆炸。爆炸的用梯度裁剪压住范数；序列太长时，只在连续一小段上反传，推理再走完整序列。</p>
+        <p>更麻烦的是长依赖：普通循环网络的隐藏状态每步都被整个覆盖，久远的信息越传越淡。</p>
+        <p>比如这句：我在法国长大，所以我的法语说得很好。要正确预测后面的词，网络得记住很多步之前的法国。</p>
+        <p>可普通循环网络很难记这么久。于是有人给循环单元加上了门：有选择地记住、有选择地忘记，这就是长短期记忆网络 LSTM。</p>
+        <p>LSTM 多了一条专门传送长期记忆的通道，叫细胞状态，还有三个门来管它。</p>
+        <p>第一个是遗忘门：一个门控开关输出零到一，决定上一步的细胞状态保留多少；第二个是输入门，决定这一步的新候选信息写入多少。</p>
+        <p>第三个是输出门，决定细胞状态有多少暴露给隐藏状态。细胞状态只做乘法和加法更新，好走的路，信息就能传很远。</p>
+        <p>为什么能缓解梯度消失？细胞状态的更新是加法，梯度沿着它往回传基本直接通过，而不是每步都被矩阵连乘。</p>
+        <p>遗忘门接近一的时候，旧的记忆就几乎原样保留；需要丢时再丢掉。开关由数据自己学，网络才知道哪些信息值得留很久。</p>
+        <p>如果嫌三个门太复杂，还有简化的门控循环单元 GRU：只留重置门和更新门，参数更少，效果常常差不多。</p>
+        <p>单向的循环网络只能看过去，但理解一个词，往往既需要上文也需要下文。</p>
+        <p>双向循环网络用两层：一层从前往后读，一层从后往前读，每个位置把两边的隐藏状态拼起来，同时拿到完整上下文。</p>
+        <p>把循环层叠起来就是深层循环网络；ELMo 用双向 LSTM 在大语料上预训练，给每个词提供随上下文变化的词向量。</p>
+        <p>循环网络最经典的应用是语言模型：给定前面的词，预测下一个词，用海量文本训练，就能生成通顺的句子。</p>
+        <p>机器翻译用序列到序列：编码器把源句压成上下文向量，解码器逐词生成译文；看图说话则是卷积网络提特征，再交给 LSTM 写描述。</p>
+        <p>但把整句压进一个固定向量会形成信息瓶颈，句子一长就记不住，于是注意力机制让解码器每一步都能回看编码器的所有位置。</p>
+        <p>不过循环网络有个绕不开的缺点：它必须按时间一步一步算，这一步算完才能算下一步，训练和推理都很难并行。</p>
+        <p>序列一长，时间步就多，速度慢；而且梯度沿着链传很多步，长依赖还是可能学不到。</p>
+        <p>下一集要看的 Transformer，用自注意力让每个位置一步看到所有位置，又缓解长依赖、又能大规模并行，成了现代大模型的基础。</p>
+        <p>这一集：循环神经网络用隐藏状态和循环权重处理序列，同一组参数按时间复用，把序列摊开就是一条计算链。</p>
+        <p>训练用沿时间反向传播，配梯度裁剪和分段反传；LSTM 靠细胞状态和三个门把长记忆传得更远，还有 GRU、双向与多层版本。</p>
+        <p>它撑起了语言模型、机器翻译和看图说话，但一串行就难并行；下一集看注意力和 Transformer，怎么彻底甩开循环。</p>
+      </details>
+    </figure>
+
+    <p>前几集处理的是图像和表格，没有先后之分；<strong>语言、语音都是序列</strong>，顺序一变，意思就全变。如果还用固定窗口的全连接，输入长度一变网络就得重来，而且每个位置各自看、没有记忆。办法是给网络加一个<strong>隐藏状态</strong>：每读一步就更新一次，把前面读到的内容带到下一步——这就是循环神经网络。</p>
+
+    <h2 id="rnn">1. 循环单元：隐藏状态与权重共享</h2>
+
+    <p>每一步的新状态由当前输入和上一步的记忆共同决定，要输出再接一层线性变换与 Softmax：</p>
+
+    <p>$$h_t=\tanh(Wx_t+Uh_{t-1}+b),\qquad y_t=\mathrm{softmax}(Vh_t). $$</p>
+
+    <p><strong>权重共享</strong>是核心：$W,U,V$ 在每个时间步反复使用，参数不随序列长度增加。把循环按时间摊开，就是一条很深的计算链，链的每一节都共享同一套参数。</p>
+
+    <h2 id="forms">2. 按输入输出分：四种常见形式</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>形式</th><th>结构</th><th>例子</th></tr></thead>
+        <tbody>
+          <tr><td>多对多（等长）</td><td>每个位置都输出</td><td>词性标注、序列标注</td></tr>
+          <tr><td>多对一</td><td>整段只输出一个结果</td><td>情感分类</td></tr>
+          <tr><td>一对多</td><td>一张图或一个向量生成整段文字</td><td>看图说话</td></tr>
+          <tr><td>多对多（不等长）</td><td>编码器 → 解码器</td><td>机器翻译（序列到序列）</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="bptt">3. 训练：沿时间反向传播（BPTT）</h2>
+
+    <p>每个时间步都有损失，总损失是各步损失之和 $L=\sum_t L_t$。梯度沿着展开的链逐步做链式法则，每往回一步都要多乘一次权重矩阵与激活函数的导数：</p>
+
+    <p>$$\frac{\partial L}{\partial h_t}=\frac{\partial L}{\partial h_{t+1}}\cdot\frac{\partial h_{t+1}}{\partial h_t}. $$</p>
+
+    <p>乘的次数一多，梯度就会指数<strong>衰减或爆炸</strong>。两条对策：<strong>梯度裁剪</strong>把梯度范数截断，防止爆炸；<strong>截断反传</strong>只在连续的一小段上反传，序列太长时训练截段、推理走全序列。</p>
+
+    <h2 id="problem">4. 长依赖问题</h2>
+
+    <p>普通 RNN 的隐藏状态每一步都被整个覆盖，久远的信息越传越淡。例如「我<strong>在法国</strong>长大，所以我<strong>法语</strong>说得很好」：预测「法语」时要记住很多步之前的「法国」。于是给循环单元加上<strong>门</strong>——有选择地记、有选择地忘，这就是<strong>长短期记忆网络（LSTM）</strong>。</p>
+
+    <h2 id="lstm">5. LSTM：细胞状态与三个门</h2>
+
+    <p>LSTM 多了一条专门传送长期记忆的通道——<strong>细胞状态</strong> $C_t$，由三个门管理。每个门都是 sigmoid 给出的 $0\sim1$ 开关：</p>
+
+    <p>$$f_t=\sigma(W_f[h_{t-1},x_t]),\quad i_t=\sigma(W_i[h_{t-1},x_t]),\quad o_t=\sigma(W_o[h_{t-1},x_t]),\quad \tilde{C}_t=\tanh(W_c[h_{t-1},x_t]) $$</p>
+
+    <p>$$C_t=f_t\odot C_{t-1}+i_t\odot\tilde{C}_t,\qquad h_t=o_t\odot\tanh(C_t). $$</p>
+
+    <ul>
+      <li><strong>遗忘门</strong> $f_t$：旧记忆保留多少（0 全忘、1 全留）。</li>
+      <li><strong>输入门</strong> $i_t$：这一步的候选信息 $\tilde{C}_t$ 写入多少。</li>
+      <li><strong>输出门</strong> $o_t$：细胞状态有多少暴露给隐藏状态 $h_t$。</li>
+    </ul>
+
+    <p>细胞状态只做<strong>乘法和加法</strong>更新，信息像走传送带，好走的路就能传很远。</p>
+
+    <h2 id="lstmwhy">6. 为什么 LSTM 能传得远</h2>
+
+    <p>细胞状态的更新是加性的，梯度沿它反传时基本直接通过：</p>
+
+    <p>$$\frac{\partial C_t}{\partial C_{t-1}}=f_t. $$</p>
+
+    <p>遗忘门接近 1 时旧的记忆几乎原样保留，梯度也几乎直通，而不是每步都被矩阵连乘。开关由数据自己学，网络才知道哪些信息值得留很久。更简的<strong>GRU</strong>只保留重置门与更新门，参数更少，效果常常相近。当然门控不是魔法：太远的依赖仍可能学不好。</p>
+
+    <h2 id="bidir">7. 双向、多层与预训练</h2>
+
+    <p>单向循环网络只能看过去，但理解一个词往往既需要上文也需要下文。<strong>双向循环网络</strong>用两层：一层从前往后读，一层从后往前读，每个位置拼接两边的隐藏状态，同时拿到完整上下文。把循环层一层层叠起来就是<strong>深层循环网络</strong>；<strong>ELMo</strong> 用双向 LSTM 在大语料上预训练，给每个词提供随上下文变化的词向量。</p>
+
+    <h2 id="app">8. 用起来：语言模型、翻译与看图说话</h2>
+
+    <ul>
+      <li><strong>语言模型</strong>：给定前面的词预测下一个词，海量文本训练后能逐词生成通顺的句子。</li>
+      <li><strong>序列到序列</strong>：机器翻译中编码器把源句压成上下文向量，解码器逐词生成译文。固定向量会形成<strong>信息瓶颈</strong>，句子一长就忘——于是有了<strong>注意力机制</strong>，解码器每一步都能回看编码器所有位置。</li>
+      <li><strong>看图说话</strong>：卷积网络提取图像特征，再交给 LSTM 生成描述；视频描述、语音识别同样是序列任务。</li>
+    </ul>
+
+    <h2 id="limit">9. 局限：串行与长依赖</h2>
+
+    <p>循环网络必须按时间一步一步算，这一步算完才能算下一步，<strong>训练和推理都难并行</strong>；序列一长，时间步就多，速度慢，梯度沿链传很多步，长依赖还是可能学不到。下一站 <strong>Transformer</strong>：用自注意力让每个位置一步直接看到所有位置，既缓解长依赖又能大规模并行，成了现代大模型的基础。</p>
+
+    <h2 id="summary">10. 小结</h2>
+
+    <p>这一集：循环神经网络用隐藏状态和循环权重处理序列，同一组参数按时间复用，把序列摊开就是一条计算链。训练用沿时间反向传播，配梯度裁剪和分段反传；LSTM 靠细胞状态和三个门把长记忆传得更远，还有 GRU、双向与多层版本。它撑起了语言模型、机器翻译和看图说话，但一串行就难并行；下一集看注意力和 Transformer，怎么彻底甩开循环。</p>
+</main>
