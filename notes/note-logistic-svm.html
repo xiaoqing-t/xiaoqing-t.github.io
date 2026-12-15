@@ -1,0 +1,238 @@
+<!--note-page
+{"pageTitle": "逻辑回归与 SVM：分类的两条路 · 学习笔记", "pageDescription": "分类问题的两条经典路线。线性回归输出无界、怕离群，正则化用 L2 收缩、L1 稀疏。逻辑回归把线性分数经 Sigmoid 压成概率，对数几率是线性的，决策边界仍是直线；最大似然给出交叉熵损失，梯度恰为 (p−y)x，配 Sigmoid 时比 MSE 更易优化；多类用 Softmax + 交叉熵，朴素贝叶斯是生成式对照。支持向量机走几何路线：最大化间隔 2/||w|| 等价于最小化 ½||w||²，约束 y_i(w·x_i+b) ≥ 1；对偶解中只有支持向量决定边界；软间隔引入松弛变量与铰链损失 max(0, 1−y f(x))，参数 C 权衡越界；核技巧用 k(x,z) 只算内积完成升维，多项式核与 RBF 核常用。两者都是线性模型 + 正则 + 可核化。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 3 集</p>
+    <h1>逻辑回归与 SVM：分类的两条路</h1>
+
+    <blockquote>
+      前两集做的是无监督：聚类与降维。这一集进入<strong>监督学习</strong>，从一个问题出发：<b>怎么用一条线把两类点分开</b>？线性回归直接分类并不合适（输出无界、怕离群、阶跃不可导）。分类有两条经典路线：一条讲<strong>概率</strong>，叫逻辑回归；一条讲<strong>几何</strong>，叫支持向量机。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/logsvm-poster.jpg">
+        <source src="media/logsvm-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/logsvm-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/logsvm-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 5 分 20 秒 · 有口播和字幕：从 Sigmoid 与交叉熵，到最大间隔、铰链损失与核技巧</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前面两集都在做无监督：聚类和降维。这一集进入监督学习，从一个问题开始：怎么用一条线把两类点分开？</p>
+        <p>线性回归看着能用，但输出可以是任意实数，对离群点还特别敏感，直接拿去分类并不合适。</p>
+        <p>分类有两条经典路线：一条讲概率，叫逻辑回归；一条讲间隔，叫支持向量机。</p>
+        <p>先回顾线性回归：预测值是特征的加权和，最小二乘让误差平方和最小，闭式解一步到位。</p>
+        <p>参数太多会过拟合：加 L2 惩罚让权重收缩，加 L1 惩罚则把不少权重压成零，得到稀疏解。</p>
+        <p>可是回归输出没有上下界，拿零点五当门槛太生硬；分类需要的是概率，或者一条更好的分界线。</p>
+        <p>逻辑回归先算一个线性分数 z 等于 w 乘 x 加 b，再用 Sigmoid 把它压到零到一之间，当作概率。</p>
+        <p>反过来，把概率做对数几率变换，得到的正好是线性的：所以决策边界仍然是一条直线。</p>
+        <p>分数大于零判一类，小于零判另一类；系数决定了特征把概率往哪边推、推得多快。</p>
+        <p>目标函数从最大似然来：把每个样本判对的概率连乘，取负对数，就变成交叉熵损失。</p>
+        <p>它的梯度出奇地干净：预测概率减真实标签，再乘特征；跟最小二乘的残差形式一模一样。</p>
+        <p>那为什么不用平方误差？配 Sigmoid 时梯度里会多出它的导数，预测错得离谱反而学得慢；交叉熵没有这个问题。</p>
+        <p>多分类就换成 Softmax：给每一类算一个分数，指数化再归一化，得到一组和为 1 的概率。</p>
+        <p>损失还是交叉熵，梯度还是概率减标签；训练可以用梯度下降，也可以拆成一对多或一对一。</p>
+        <p>旁边的朴素贝叶斯走生成路线：假设特征条件独立，算后验概率；在指数族假设下，它和逻辑回归其实是同一族。</p>
+        <p>再看支持向量机：同样的两类点，能分开的直线有无数条，哪一条最好？</p>
+        <p>答案是间隔最大的那条：离分界线最近的点，到线的距离要尽量远，这条线对噪声和扰动才最稳。</p>
+        <p>点到分界面的距离是 y 乘括号 w 乘 x 加 b 再除以 w 的模长；要求每个点都在间隔外侧。</p>
+        <p>于是问题变成：最大化两倍的模长倒数，等价于最小化二分之一 w 模长的平方，约束是每个样本的间隔至少为一。</p>
+        <p>这是个凸二次规划，可以用拉格朗日乘子转成对偶问题来解。</p>
+        <p>解得漂亮的地方在于：只有落在边界上的那几个点，也就是支持向量，决定了分界线；其余点挪一挪，线不动。</p>
+        <p>真实数据往往分不干净，允许一点点越界，给每个样本加一个松弛变量，这就是软间隔。</p>
+        <p>写成损失函数就是铰链损失：间隔够一就不罚，不够就线性地罚；参数 C 越大，越不容忍越界。</p>
+        <p>对比一下：逻辑回归用交叉熵，处处平滑、给出概率；SVM 用铰链损失，只看支持向量、不给概率。</p>
+        <p>如果数据在低维分不开，就先升维：把特征映射到高维空间，原来的曲线边界就变成了平面。</p>
+        <p>升维很贵，于是用核技巧：只算高维空间的内积，也就是核函数，根本不用显式写出映射。</p>
+        <p>多项式核、高斯核都很常用；只要核满足 Mercer 条件，就等价于在某个空间里做内积，SVM 就能工作。</p>
+        <p>总结一下两条路：逻辑回归最大化似然，输出概率，靠交叉熵训练；SVM 最大化间隔，靠铰链损失，解是稀疏的支持向量。</p>
+        <p>它们都是线性分类器，都能加正则，也都能用核函数处理非线性；选哪个，看你要不要概率、数据量和特征维度。</p>
+        <p>没有放之四海皆准的赢家：在深度学习出现之前，这两条路撑起了分类任务的半壁江山。</p>
+        <p>这一集：回归加 Sigmoid 得到逻辑回归，最大似然变成交叉熵；要最优分界就最大化间隔，得到 SVM 和铰链损失；分不开就用核技巧升维。</p>
+        <p>分类的两条路，其实都是同一个线性模型的两种读法。</p>
+        <p>下一集是神经网络与反向传播：既然特征可以自动学，还要不要手写核函数？</p>
+      </details>
+    </figure>
+
+    <p>监督学习里，标签 $y$ 连续是回归，离散是分类。回归里最熟的是最小二乘；分类里最经典的是逻辑回归与 SVM。它们看起来路子完全不同——一个从<strong>概率</strong>出发，一个从<strong>几何</strong>出发——但最后都会落到同一个线性模型上。</p>
+
+    <h2 id="linreg">0. 线性回归与正则化</h2>
+
+    <p>线性回归假设 $y$ 是特征的线性函数 $f(x)=w^\top x+b$，最小二乘最小化平方误差 $\sum_i (y_i-f(x_i))^2$，有闭式解。参数太多会过拟合，于是加正则：<strong>L2</strong> 惩罚 $\lambda\|w\|_2^2$ 把权重整体压小、更平滑；<strong>L1</strong> 惩罚 $\lambda\|w\|_1$ 会把不少权重压成 0，得到稀疏解。</p>
+
+    <p>但回归直接拿来分类并不合适：输出是 $(-\infty,+\infty)$ 的任意实数，对离群点敏感；用 0.5 当门槛也太生硬。分类要的是<strong>概率</strong>，或者一条<strong>更好的分界线</strong>。</p>
+
+    <h2 id="logistic">1. 逻辑回归：Sigmoid 与对数几率</h2>
+
+    <p>逻辑回归先算线性分数 $z=w^\top x+b$，再经 <strong>Sigmoid</strong> 压到 $(0,1)$ 当作概率：</p>
+
+    <p>$$p(y=1\mid x)=\sigma(z)=\frac{1}{1+e^{-z}}. $$</p>
+
+    <p>反过来把概率做<strong>对数几率</strong>（logit）变换，得到的正好是线性的：</p>
+
+    <p>$$\log\frac{p}{1-p}=w^\top x+b. $$</p>
+
+    <p>所以逻辑回归的决策边界 $p=0.5 \Leftrightarrow z=0$ 仍然是一条直线；系数决定特征把概率往哪边推、推得多快。</p>
+
+    <h2 id="mle">2. 最大似然 → 交叉熵</h2>
+
+    <p>目标函数来自最大似然：把每个样本判对的概率连乘，取负对数，就是<strong>交叉熵损失</strong>：</p>
+
+    <p>$$\mathcal{L}(w)=-\sum_i\Big[y_i\log p_i+(1-y_i)\log(1-p_i)\Big]. $$</p>
+
+    <p>它的梯度出奇地干净：</p>
+
+    <p>$$\nabla_w\mathcal{L}=\sum_i (p_i-y_i)\,x_i, $$</p>
+
+    <p>与最小二乘的残差形式一模一样。为什么不用平方误差？Sigmoid 配 MSE 时梯度多出 $\sigma'(z)$，预测错得离谱反而梯度接近 0、学得慢；交叉熵是凸的，梯度不消失。</p>
+
+    <h2 id="softmax">3. 多分类与朴素贝叶斯</h2>
+
+    <p>多分类用 <strong>Softmax</strong>：给每类一个分数 $z_k$，指数化再归一化，得到和为 1 的概率：</p>
+
+    <p>$$p_k=\frac{e^{z_k}}{\sum_j e^{z_j}}. $$</p>
+
+    <p>损失仍是交叉熵，梯度仍是 $p_k-y_k$；也可以拆成一对多（$K$ 个二分类）或一对一（$K(K-1)/2$ 个）。旁边的<strong>朴素贝叶斯</strong>走生成路线：假设特征条件独立，后验 $\propto$ 先验 $\times$ 各特征似然；在指数族假设下它和逻辑回归其实是同一族。</p>
+
+    <h2 id="margin">4. SVM：最大间隔</h2>
+
+    <p>同样的两类点，能分开的直线有无数条，哪条最好？答案是<strong>间隔最大</strong>的那条：离分界线最近的点到线的距离要尽量远，对噪声和扰动最稳。点到分界面的（函数）距离是</p>
+
+    <p>$$\frac{y\,(w^\top x+b)}{\|w\|}, $$</p>
+
+    <p>要求每个点都在间隔外侧。间隔为 $\text{margin}=2/\|w\|$。</p>
+
+    <h2 id="opt">5. 优化问题与支持向量</h2>
+
+    <p>最大化 $2/\|w\|$ 等价于最小化 $\tfrac12\|w\|^2$：</p>
+
+    <p>$$\min_{w,b}\ \tfrac12\|w\|^2\quad \text{s.t.}\ \ y_i\,(w^\top x_i+b)\ge 1. $$</p>
+
+    <p>这是凸二次规划，用拉格朗日乘子 $\alpha_i$ 转成对偶问题。解得漂亮的是：只有 $\alpha_i>0$ 的边界点——<strong>支持向量</strong>——决定分界线，其余点挪一挪，线不动。</p>
+
+    <h2 id="soft">6. 软间隔与铰链损失</h2>
+
+    <p>真实数据往往分不干净，给每个样本加一个松弛变量 $\xi_i$ 允许越界，就是<strong>软间隔</strong>。写成损失函数是<strong>铰链损失</strong>：</p>
+
+    <p>$$\max\big(0,\ 1-y_i f(x_i)\big), $$</p>
+
+    <p>间隔够 1 不罚，不够就线性地罚。参数 $C$ 权衡间隔与违规：$C$ 越大越不容忍越界，$C$ 越小间隔越宽。对比逻辑回归：交叉熵处处平滑、给概率；铰链只看是否越界、解只依赖支持向量。</p>
+
+    <h2 id="kernel">7. 核技巧</h2>
+
+    <p>线性分不开就升维：把特征映射 $\phi(x)$ 到高维空间，曲线边界变成平面。升维很贵，于是用<strong>核技巧</strong>：只算高维内积，不写映射：</p>
+
+    <p>$$k(x,z)=\phi(x)^\top\phi(z). $$</p>
+
+    <p>对偶问题只出现内积，把内积换成核就是核 SVM。常用核：多项式核 $k(x,z)=(x\cdot z+c)^d$、高斯核（RBF）$k(x,z)=\exp(-\gamma\|x-z\|^2)$。只要 $k$ 满足 <strong>Mercer 条件</strong>，就等价于在某个高维空间做内积。</p>
+
+    <h2 id="compare">8. 对比与选择</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>逻辑回归</th><th>SVM</th></tr></thead>
+        <tbody>
+          <tr><td>目标</td><td>最大似然 / 交叉熵</td><td>最大间隔 / 铰链损失</td></tr>
+          <tr><td>输出</td><td>概率</td><td>分界与支持向量</td></tr>
+          <tr><td>数据依赖</td><td>所有点都参与</td><td>只有支持向量决定</td></tr>
+          <tr><td>何时选</td><td>要概率、要校准</td><td>要间隔、要稀疏</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>共同点：都是线性分类器、都能加正则、都能用核函数处理非线性。</p>
+
+    <h2 id="summary">9. 小结</h2>
+
+    <p>这一集：逻辑回归 = 线性回归 + Sigmoid，最大似然变成交叉熵；SVM = 最大化间隔，软间隔给出铰链损失；分不开就用核技巧升维。分类的两条路，都是同一个线性模型的两种读法。下一集：神经网络与反向传播。</p>
+</main>
