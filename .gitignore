@@ -8,3 +8,6 @@ dist/
 # 短片成片：走 MEDIA_BASE 外部托管（见 scripts/lib/media.mjs），不进仓库和 Pages 产物。
 # 本地留着是为了 dev 预览；poster 和 vtt 仍然跟踪。
 public/media/*.mp4
+
+# 截图脚本用的 Chrome profile：里面有 History / Cookies / Login Data，不能进仓库
+demo/.chrome/
