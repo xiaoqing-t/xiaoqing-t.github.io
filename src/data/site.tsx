@@ -145,7 +145,7 @@ export const hero = {
 /** 首屏右栏：关注 / 现在 / 荣誉（全部真实，不编造背书） */
 export const focus = {
   focus: '脑机接口（EEG 信号处理）× 深度学习；在 LLM/agent 时代重建编码基本功。',
-  currently: 'BCMI 实验室做 EEG 数据预处理 · 在修 CS231n / 机器学习。',
+  currently: 'FDE X 社区做发布运维 · 在做 agent harness 与模型能力评测。',
   honors: ['致远荣誉奖学金 ×2', '永强班 · 致远荣誉计划'],
 }
 
