@@ -12,7 +12,9 @@
   const fileName = decodeURIComponent(location.pathname.split('/').pop() || '')
   if (!fileName) return
 
-  fetch('notes.json', { cache: 'no-store' })
+  // 走默认缓存：Pages 给的 max-age 是 600 秒，最多 stale 十分钟；
+  // no-store 会让每篇笔记页都重下一遍 35KB 的 notes.json。
+  fetch('notes.json')
     .then((res) => (res.ok ? res.json() : null))
     .then((data) => {
       if (data && Array.isArray(data.books)) build(data.books)

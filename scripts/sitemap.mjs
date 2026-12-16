@@ -15,9 +15,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const SITE = 'https://xiaoqing-t.github.io'
 
-/** 非笔记页面；改这些页时顺手更新 lastmod。 */
+/** 非笔记页面；改这些页时顺手更新 lastmod。首页的 lastmod 由下面取最新一篇笔记的日期。 */
 const STATIC_PAGES = [
-  { path: '/', lastmod: '2026-10-30', priority: '1.0' },
+  { path: '/', priority: '1.0' },
   { path: '/en/', lastmod: '2026-11-14', priority: '0.8' },
   { path: '/resume.html', lastmod: '2026-11-14', priority: '0.8' },
   { path: '/resume-en.html', lastmod: '2026-11-14', priority: '0.8' },
@@ -34,15 +34,19 @@ const dateFile = join(dist, 'note-dates.json')
 const dates = existsSync(dateFile) ? JSON.parse(readFileSync(dateFile, 'utf8')) : {}
 
 const notes = data.books.flatMap((book) => book.notes)
+const noteLastmod = (note) => dates[note.href]?.updated ?? note.updated ?? note.date
+// 首页唯一会变的是书卡和章节列表，所以跟着最新一篇笔记走
+const newestNote = notes.map(noteLastmod).filter(Boolean).sort().at(-1)
+
 const urls = [
   ...STATIC_PAGES.map((page) => ({
     loc: `${SITE}${page.path}`,
-    lastmod: page.lastmod,
+    lastmod: page.path === '/' ? newestNote : page.lastmod,
     priority: page.priority,
   })),
   ...notes.map((note) => ({
     loc: `${SITE}/${note.href}`,
-    lastmod: dates[note.href]?.updated ?? note.updated ?? note.date,
+    lastmod: noteLastmod(note),
     priority: '0.6',
   })),
 ]

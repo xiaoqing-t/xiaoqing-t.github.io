@@ -1,8 +1,10 @@
-// 「学习笔记」区块：按书分组列出章节，上面带一个本地搜索和按书筛选。
+// 「学习笔记」区块：按书分组列出章节，上面带一个搜索和按书筛选。
 //
 // 书目结构在 public/notes.json —— 笔记页的侧边栏运行时读的也是这一份，
 // 所以加一篇笔记只改那个 JSON，不用同时改这里。
 // 章节本身还是 public/ 里的独立静态 HTML（写完就冻结，不用 React 重排）。
+// 搜索除了标题和摘要，还查正文：全文索引由 scripts/search-index.mjs 在构建期生成，
+// 第一次输入时才加载。
 
 import { useEffect, useMemo, useState } from 'react'
 
@@ -15,6 +17,15 @@ const total = books.reduce((sum, book) => sum + book.notes.length, 0)
 // 书卡先列这么多章，其余折起来，主页不会随章节数一直变长
 const COLLAPSED = 4
 
+type SearchEntry = { href: string; text: string }
+
+/** 正文命中时截一段上下文；at 是命中位置 */
+function excerpt(text: string, at: number, q: string) {
+  const start = Math.max(0, at - 36)
+  const end = Math.min(text.length, at + q.length + 56)
+  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${end < text.length ? '…' : ''}`
+}
+
 export default function Notes() {
   const [query, setQuery] = useState('')
   const [bookId, setBookId] = useState('all')
@@ -26,6 +37,20 @@ export default function Notes() {
 
   const q = query.trim().toLowerCase()
 
+  const [index, setIndex] = useState<Map<string, string> | null>(null)
+  const [indexLoading, setIndexLoading] = useState(false)
+
+  // 全文索引只在第一次输入时拉一次（gzip 后约 240KB），之后走浏览器缓存
+  useEffect(() => {
+    if (!q || index || indexLoading) return
+    setIndexLoading(true)
+    fetch(`${import.meta.env.BASE_URL}search-index.json`)
+      .then((res) => (res.ok ? (res.json() as Promise<SearchEntry[]>) : null))
+      .then((entries) => setIndex(new Map((entries ?? []).map((entry) => [entry.href, entry.text]))))
+      .catch(() => setIndex(new Map()))
+      .finally(() => setIndexLoading(false))
+  }, [q, index, indexLoading])
+
   // 先按书筛，再按关键词筛章；筛空的整本书直接不显示，免得留下一排「0 篇」
   const visible = useMemo(
     () =>
@@ -34,13 +59,26 @@ export default function Notes() {
         .map((book) => ({
           book,
           notes: q
-            ? book.notes.filter((note) =>
-                [note.title, note.desc, note.meta, book.title].join(' ').toLowerCase().includes(q),
-              )
-            : book.notes,
+            ? book.notes
+                .map((note) => {
+                  const inMeta = [note.title, note.desc, note.meta, book.title]
+                    .join(' ')
+                    .toLowerCase()
+                    .includes(q)
+                  const body = index?.get(note.href)
+                  // 标题和摘要已经命中的不再截正文，免得每条都挂一段上下文
+                  const at = inMeta || !body ? -1 : body.toLowerCase().indexOf(q)
+                  return {
+                    note,
+                    matched: inMeta || at >= 0,
+                    snippet: at >= 0 && body ? excerpt(body, at, q) : null,
+                  }
+                })
+                .filter((entry) => entry.matched)
+            : book.notes.map((note) => ({ note, matched: true, snippet: null })),
         }))
         .filter((group) => group.notes.length > 0),
-    [q, bookId],
+    [q, bookId, index],
   )
 
   const shown = visible.reduce((sum, group) => sum + group.notes.length, 0)
@@ -114,7 +152,9 @@ export default function Notes() {
       {/* 始终存在（而不是只在筛选时出现），读屏软件才会把结果数念出来 */}
       <p className="notes-status" role="status">
         {filtering
-          ? `找到 ${shown} 篇${shown < total ? `（共 ${total} 篇）` : ''}`
+          ? `找到 ${shown} 篇${shown < total ? `（共 ${total} 篇）` : ''}${
+              indexLoading ? ' · 全文索引加载中…' : ''
+            }`
           : `共 ${books.length} 本书 · ${total} 篇笔记`}
       </p>
 
@@ -137,7 +177,7 @@ export default function Notes() {
               </header>
 
               <ol className="book-chapters" id={`chapters-${book.id}`}>
-                {notes.map((note) => {
+                {notes.map(({ note, snippet }) => {
                   const chapterIndex = book.notes.indexOf(note)
                   const hidden = !expanded && chapterIndex >= COLLAPSED
                   return (
@@ -160,6 +200,7 @@ export default function Notes() {
                         <span className="chapter-main">
                           <span className="chapter-title">{note.title}</span>
                           <span className="chapter-desc">{note.desc}</span>
+                          {snippet && <span className="chapter-snippet">{snippet}</span>}
                         </span>
                         <span className="chapter-meta">{note.meta}</span>
                       </a>

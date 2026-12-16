@@ -613,6 +613,7 @@ a:hover { text-decoration: underline; }
 .chapter-main { min-width: 0; }
 .chapter-title { font-weight: 600; font-size: 0.95rem; transition: color 0.15s; }
 .chapter-desc { display: block; margin-top: 2px; font-size: 0.83rem; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chapter-snippet { display: block; margin-top: 3px; font-size: 0.78rem; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chapter-meta { font-family: var(--mono); font-size: 0.72rem; color: var(--ink-faint); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .chapters-toggle {
   display: block;
