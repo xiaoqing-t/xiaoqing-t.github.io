@@ -15,6 +15,9 @@
  *
  * 没有片段的笔记（两张交互图）继续由 public/ 原样提供，不走模板。
  *
+ * 片段里的 media/*.mp4 会按 MEDIA_BASE 改写成外部地址（见 lib/media.mjs），
+ * poster 和 vtt 仍从站点自己发。
+ *
  * 用法：node scripts/build-notes.mjs
  * 位置：vite build 之后、note-dates / sitemap / note-meta 之前。
  */
@@ -22,11 +25,19 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { renderNotePage } from './lib/note-page.mjs'
+import { mediaBase, rewriteMediaUrls } from './lib/media.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const dist = join(root, 'dist')
 const data = JSON.parse(readFileSync(join(root, 'public/notes.json'), 'utf8'))
 const notes = data.books.flatMap((book) => book.notes)
+
+const base = mediaBase()
+if (!base && process.env.CI) {
+  throw new Error(
+    '[build-notes] CI 里必须设置 MEDIA_BASE（短片托管目录），否则笔记页的短片会全部 404',
+  )
+}
 
 const PAGE_START = '<!--note-page\n'
 const PAGE_END = '\nnote-page-->\n'
@@ -72,7 +83,7 @@ for (const note of notes) {
     title: page.pageTitle ?? `${note.title} · 学习笔记`,
     description: page.pageDescription ?? note.desc,
     style,
-    content,
+    content: rewriteMediaUrls(content),
     katex: Boolean(page.katex),
   })
 
@@ -82,5 +93,6 @@ for (const note of notes) {
 
 console.log(
   `[build-notes] 从模板生成 ${rendered} 页` +
-    (skipped ? `，跳过 ${skipped} 页（保留 public/ 原样）` : ''),
+    (skipped ? `，跳过 ${skipped} 页（保留 public/ 原样）` : '') +
+    `，mp4 指向 ${base || 'media/（本地）'}`,
 )

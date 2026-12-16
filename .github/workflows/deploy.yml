@@ -42,6 +42,10 @@ jobs:
       # 最后一步把 JS/CSS 内联进 index.html，产物是 dist/ 下的单文件页面 + public/ 里的静态页
       - name: Build
         run: npm run build
+        env:
+          # 短片走外部托管。仓库变量 MEDIA_BASE 填托管目录地址（结尾带不带 / 都行）。
+          # 没设时 build-notes 会直接失败，避免短片在 Pages 上集体 404。
+          MEDIA_BASE: ${{ vars.MEDIA_BASE }}
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
