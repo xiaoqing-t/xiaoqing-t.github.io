@@ -10,7 +10,9 @@
 | 路径 | 用途 |
 |---|---|
 | `index.html` | Vite 的「壳」：只剩一个 `<div id="root">`，页面内容全在 `src/` |
-| `src/main.tsx` | 入口：把 `<App />` 渲染进 `#root` |
+| `src/main.tsx` | 入口：把 `<App />` 渲染进 `#root`；构建产物里有预渲染内容时改成水合 |
+| `src/entry-server.tsx` | 服务端入口：只给 `scripts/prerender.mjs` 用，把首页渲染成 HTML 字符串 |
+| `scripts/prerender.mjs` | 构建期预渲染首页，把渲染结果塞进 `dist/index.html` 的 `#root` |
 | `src/App.tsx` | 页面骨架（谁在谁里面），想知道主页有什么看它 |
 | `src/components/*.tsx` | 9 个组件：Nav / Hero / Section / Reveal / About / Projects / Notes / Contact / Footer |
 | `src/data/site.tsx` | 站点文案、项目、「关于我」三张卡 ← 改文字只改它 |
@@ -21,6 +23,8 @@
 | `src/styles/global.css` | 全站样式（设计变量在顶部 `:root`） |
 | `notes/` | 27 篇普通笔记的**内容片段**：`note-page` 头（页面标题/描述/KaTeX 开关）+ 页内 `<style>` + `<main>`。构建时由 `scripts/build-notes.mjs` 套上公共外壳生成 `dist/note-*.html` |
 | `scripts/build-notes.mjs` + `scripts/lib/note-page.mjs` | 笔记模板：公共 head、导航、页脚、KaTeX/book-shell 脚本；改一次全站笔记生效 |
+| `scripts/lib/media.mjs` | 构建期把笔记片段里的 `media/*.mp4` 改写成 `MEDIA_BASE` 下的绝对地址（见下面「短片放在哪」） |
+| `public/media/` | 笔记页的 poster（jpg）和字幕（vtt），跟着仓库走；**mp4 不在仓库里** |
 | `public/` | 原样保留的静态页：旧打印简历 + 2 篇交互图笔记（体量太大、无书侧栏，单独保留）+ v1 主页冻结副本 + `robots.txt` / `404.html` / `notes.css`（笔记页配色覆盖）+ `book-shell.css/js`（笔记页侧栏）—— **URL 一个都没变**；`sitemap.xml` 不再手写，构建时生成到 `dist/` |
 | `public/now.html` | **现在**页：活跃线卡片 + 最近更新；数据由 `sync:now` 直接内嵌，本地双击也能看 |
 | `public/now.json` | `/now` 的数据快照，由 `npm run sync:now` 从笔记仓库的白名单线卡生成 |
@@ -48,7 +52,9 @@ npm run test:pda # PDA / DPDA 模拟核心的单元测试
 
 ## 部署
 
-推 `main` 即触发 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)：`npm ci` → `npm run build` → 上传 `dist/` 到 GitHub Pages。构建放在 Linux runner 上跑，因为本地 Windows 的 `vite build` 偶发 `0xC0000409`（产物仍完整）。构建里依次跑 `build-notes`（片段套模板）→ `note-dates`（git 更新时间）→ `sitemap`（生成 `dist/sitemap.xml`）→ `note-meta`（feed + canonical/OG/JSON-LD），所以 CI 需要完整 git 历史（`fetch-depth: 0`）。
+推 `main` 即触发 [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)：`npm ci` → `npm run build` → 上传 `dist/` 到 GitHub Pages。构建放在 Linux runner 上跑，因为本地 Windows 的 `vite build` 偶发 `0xC0000409`（产物仍完整）。构建里依次跑 `prerender`（首页预渲染）→ `build-notes`（片段套模板）→ `note-dates`（git 更新时间）→ `sitemap`（生成 `dist/sitemap.xml`）→ `note-meta`（feed + canonical/OG/JSON-LD），所以 CI 需要完整 git 历史（`fetch-depth: 0`）。
+
+首页在构建期先渲染成 HTML 塞进 `#root`，浏览器端由 `src/main.tsx` 水合（接上已有 DOM，不是从头渲染）。这样爬虫、社交预览和关掉 JS 的场景都能直接读到内容。预渲染走 Vite 的开发服务器 API（`ssrLoadModule`）而不是 `vite build --ssr`，少一次会在本地崩溃的构建。
 
 ## 两个用途（没变）
 
@@ -91,6 +97,26 @@ npm run test:pda # PDA / DPDA 模拟核心的单元测试
 ```
 
 `book-shell.js` 按文件名去 `notes.json` 里认领当前篇章：认不到、或页面没有 `<main class="article">`（两篇交互图笔记就是这样）就自动跳过，不会破坏原页面。
+
+## 短片放在哪（2026-12）
+
+41 支短片（474MB）不在仓库里，放在本仓库的 GitHub Release **`media`** 上：
+
+```
+https://github.com/xiaoqing-t/xiaoqing-t.github.io/releases/download/media/<文件名>.mp4
+```
+
+- 笔记片段里照旧写 `media/xxx.mp4`（和 poster、vtt 一样），`scripts/lib/media.mjs` 在构建期按环境变量 `MEDIA_BASE` 改写成绝对地址；poster 和 vtt 不改，仍从站点发。
+- `MEDIA_BASE` 存在 GitHub Actions 的仓库变量里（Settings → Secrets and variables → Actions → Variables）。**没设时 CI 直接构建失败**，避免短片集体 404。本地不设就是 `media/`，读 `public/media/` 里的本地文件。
+- `public/media/*.mp4` 已进 `.gitignore`：本地留着是为了 `npm run dev` 能预览，仓库和 Pages 产物都不再带视频（产物从约 480MB 降到约 6MB）。
+
+**加一集短片的顺序**（反了页面会 404，CI 不会拦）：
+
+1. `gh release upload media <成片>.mp4`（或在 release 网页上拖上去）；
+2. 照常写 `notes/` 片段和 `notes.json` 条目；
+3. 推 `main`。
+
+资产名不能覆盖：要重传同一支，先在 release 里删掉旧资产。别删 release `media` 本身——删了全站短片立刻失效。
 
 ## v1 纯静态版去哪了
 

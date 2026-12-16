@@ -2,7 +2,7 @@
 // 它只做三件事：引入全站样式、找到 index.html 里的挂载点、把 <App /> 渲染进去。
 
 import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App'
 import './styles/global.css'
 
@@ -11,10 +11,14 @@ import './styles/global.css'
 // 真正运行时的报错会由 createRoot 抛出（找不到挂载点是明确的错误，不该静默）。
 const rootEl = document.getElementById('root')!
 
-createRoot(rootEl).render(
+const app = (
   // StrictMode 只在开发期起作用：它会把组件渲染两遍、副作用挂载两遍，
   // 专门用来暴露「清理函数写漏了」这类问题。生产构建里不生效。
   <StrictMode>
     <App />
-  </StrictMode>,
+  </StrictMode>
 )
+
+// 构建期预渲染过（scripts/prerender.mjs）就接上已有的 DOM；dev 下 #root 是空的，照旧从头渲染。
+if (rootEl.hasChildNodes()) hydrateRoot(rootEl, app)
+else createRoot(rootEl).render(app)

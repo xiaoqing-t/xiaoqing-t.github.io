@@ -144,6 +144,8 @@ export default function Notes() {
                     <li
                       key={note.href}
                       data-book-id={book.id}
+                      // React 只认布尔 hidden，服务端和客户端渲染一致；挂载后再由 ref 升级成 until-found
+                      hidden={hidden || undefined}
                       ref={(el) => {
                         if (!el) return
                         // React 不认 hidden="until-found"，这里直接写原生属性
