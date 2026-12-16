@@ -4,6 +4,9 @@
  * 只保留一份：head 的图标 / CSS、顶部导航、页脚、脚本。
  * 每篇笔记自己的 <style> 与 <main> 放在 notes/<文件名>.html 里。
  * book-shell / 交互图页面不走这里，仍由 public/ 原样提供。
+ *
+ * 样式只发一个请求：legacy-v1 + notes + book-shell 由 build-notes.mjs 合成
+ * notes-bundle.css（顺序不变），其余页面仍各自引用 public/ 里的原文件。
  */
 
 const BODY_START = `<body>
@@ -63,9 +66,7 @@ export function renderNotePage({ title, description, style, content, katex }) {
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-  <link rel="stylesheet" href="legacy-v1.css?v=3" />
-  <link rel="stylesheet" href="notes.css?v=3" />
-  <link rel="stylesheet" href="book-shell.css" />
+  <link rel="stylesheet" href="notes-bundle.css?v=3" />
 ${katexLink}  <style>
 ${style}
   </style>

@@ -44,6 +44,14 @@ const PAGE_END = '\nnote-page-->\n'
 const STYLE_START = '<!-- note-style:start -->\n'
 const STYLE_END = '\n<!-- note-style:end -->'
 
+// 笔记页的样式合成一份：三个 render-blocking 请求变一个。顺序不能变（notes.css 覆盖 legacy-v1.css）
+const NOTE_CSS = ['legacy-v1.css', 'notes.css', 'book-shell.css']
+const bundled = NOTE_CSS.map((name) => readFileSync(join(root, 'public', name), 'utf8')).join('\n')
+writeFileSync(join(dist, 'notes-bundle.css'), bundled)
+console.log(
+  `[build-notes] 合并 ${NOTE_CSS.length} 份样式 → notes-bundle.css ${(Buffer.byteLength(bundled) / 1024).toFixed(1)} KB`,
+)
+
 let rendered = 0
 let skipped = 0
 

@@ -1,12 +1,26 @@
 // 首屏：顶部粒子横幅 + 左侧大标题（衬线，斜体棕色强调）+ 右侧关注 / 现在 / 荣誉三块。
 // 内容来自 src/data/site.tsx 的 hero 与 focus。
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { hero, focus } from '../data/site'
 
 export default function Hero() {
   const motionFrame = useRef<HTMLIFrameElement>(null)
+  const [motionReady, setMotionReady] = useState(false)
+
+  // 粒子动画是纯装饰的独立文档：等首屏文字先画出来、浏览器空闲了再加载，别跟 LCP 抢资源
+  useEffect(() => {
+    let cancel: () => void
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(() => setMotionReady(true), { timeout: 1500 })
+      cancel = () => window.cancelIdleCallback(id)
+    } else {
+      const id = window.setTimeout(() => setMotionReady(true), 200)
+      cancel = () => window.clearTimeout(id)
+    }
+    return cancel
+  }, [])
 
   useEffect(() => {
     const frame = motionFrame.current
@@ -29,7 +43,7 @@ export default function Hero() {
       observer.disconnect()
       frame.removeEventListener('load', onLoad)
     }
-  }, [])
+  }, [motionReady])
 
   return (
     // id="top" 是给导航栏左上角姓名用的锚点
@@ -38,12 +52,14 @@ export default function Hero() {
       <div className="hero-bg" aria-hidden="true" />
 
       <div className="hero-motion" aria-hidden="true">
-        <iframe
-          ref={motionFrame}
-          src={`${import.meta.env.BASE_URL}lab/keep-learning.html?embed=1&layout=hero`}
-          title="keep learning 粒子动画"
-          tabIndex={-1}
-        />
+        {motionReady && (
+          <iframe
+            ref={motionFrame}
+            src={`${import.meta.env.BASE_URL}lab/keep-learning.html?embed=1&layout=hero`}
+            title="keep learning 粒子动画"
+            tabIndex={-1}
+          />
+        )}
       </div>
 
       <div className="hero-inner">
