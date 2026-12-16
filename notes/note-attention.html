@@ -1,0 +1,237 @@
+<!--note-page
+{"pageTitle": "注意力与 Transformer：把循环换成注意力 · 学习笔记", "pageDescription": "循环网络串行、长依赖传不远，编码器把整句压成一个固定向量也有信息瓶颈。注意力把解码变成一次可微的检索：查询 Q 和键 K 做点积、除以 √d、Softmax 得权重，再对值 V 加权求和。自注意力让 Q、K、V 都来自同一句话，任意两词一步直达、整张矩阵并行计算，代价是 n×n 的注意力矩阵随 n² 增长。多头注意力用多组线性投影并行捕捉语法、指代、位置等不同关系；位置编码（正弦余弦或可学习）把顺序加回来。Transformer 块 = 多头自注意力 + 前馈网络 + 残差 + 层归一化（对单个样本归一化），堆叠多层。编码器双向自注意力；解码器用掩码自注意力（不偷看未来）+ 交叉注意力（Q 来自解码器，K/V 来自编码器）。优势是并行与长程，RNN 串行、CNN 要堆深；Swin 用局部窗口降低注意力开销。家族：BERT 只用编码器做掩码填空，GPT 只用解码器自回归生成，T5 编码器+解码器，ViT/Swin 把图像切成块做注意力。注意图像一套存储系统：Q 查询、K 索引、V 内容，成为大模型的地基。", "katex": true}
+note-page-->
+<!-- note-style:start -->
+    .article { max-width: 800px; margin-inline: auto; padding: 56px 0 80px; }
+    .article-meta {
+      font-family: var(--mono);
+      font-size: 0.85rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
+      margin-bottom: 12px;
+    }
+    .article h1 {
+      font-size: clamp(1.8rem, 4vw, 2.4rem);
+      line-height: 1.3;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 20px;
+    }
+    .article h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 40px 0 14px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+    .article h3 { font-size: 1.08rem; font-weight: 700; margin: 24px 0 10px; }
+    .article p { color: var(--ink-soft); margin-bottom: 14px; }
+    .article strong { color: var(--ink); }
+    .article ul, .article ol { color: var(--ink-soft); padding-left: 1.4em; margin-bottom: 14px; }
+    .article li { margin-bottom: 6px; }
+    .article blockquote {
+      border-left: 3px solid var(--accent);
+      background: var(--accent-soft);
+      border-radius: 0 var(--radius) var(--radius) 0;
+      padding: 14px 18px;
+      color: var(--ink-soft);
+      font-size: 0.95rem;
+      margin-bottom: 20px;
+    }
+    .article code {
+      font-family: var(--mono);
+      font-size: 0.85em;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 1px 5px;
+    }
+    .article table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin-bottom: 18px; }
+    .article th, .article td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink-soft); }
+    .article th { color: var(--ink); font-weight: 700; background: var(--bg-alt); }
+    .table-wrap { overflow-x: auto; margin-bottom: 18px; }
+    .table-wrap table { margin-bottom: 0; }
+    .table-wrap td:first-child, .table-wrap th:first-child { white-space: nowrap; }
+    .short-video { max-width: 340px; margin: 0 auto 32px; }
+    .short-video video {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 9 / 16;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+    .short-video video::cue {
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.4;
+      color: #fffdf9;
+      background: rgba(33, 29, 25, 0.78);
+    }
+    .short-video figcaption {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      line-height: 1.6;
+      color: var(--ink-faint);
+      text-align: center;
+    }
+    .back-link { display: inline-block; margin-bottom: 28px; font-size: 0.92rem; }
+    .article .katex { font-size: 1.03em; }
+    .article .katex-display {
+      margin: 20px 0;
+      padding: 2px 0;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: thin;
+    }
+    .article .katex-display::-webkit-scrollbar { height: 6px; }
+    .article .katex-display::-webkit-scrollbar-thumb { background: var(--line); border-radius: 3px; }
+<!-- note-style:end -->
+<main class="container article" id="main" tabindex="-1">
+    <a class="back-link" href="index.html#notes">← 返回学习笔记</a>
+    <p class="article-meta">机器学习 · 第 7 集</p>
+    <h1>注意力与 Transformer：把循环换成注意力</h1>
+
+    <blockquote>
+      循环网络必须一步一步传：串行排队、长依赖越传越淡，编码器把整句压成<strong>一个固定向量</strong>也有信息瓶颈。这一集看<strong>注意力</strong>怎么让解码器每一步直接回看原句所有位置，再看 <strong>Transformer</strong> 怎么干脆扔掉循环，只用注意力与矩阵乘法，成为今天大模型的地基。
+    </blockquote>
+
+    <figure class="short-video">
+      <video controls playsinline loading="lazy" aria-labelledby="video-caption" preload="metadata" width="1080" height="1920"
+             poster="media/attn-poster.jpg">
+        <source src="media/attn-5min.mp4" type="video/mp4" />
+        <track kind="captions" src="media/attn-zh.vtt" srclang="zh" label="中文" />
+        浏览器不支持内嵌视频，<a href="media/attn-5min.mp4">点这里下载这段短片</a>。
+      </video>
+      <figcaption id="video-caption">配套短片 · 约 6 分 13 秒 · 有口播和字幕：从注意力 Q/K/V、自注意力、多头与位置编码，到 Transformer 块与 BERT / GPT</figcaption>
+      <details class="video-transcript">
+        <summary>文字稿</summary>
+        <p>前两集讲的循环网络，必须一步一步往下传：信息越传越淡，时间步之间还得排队等。</p>
+        <p>机器翻译里，编码器把整句压成一个固定向量，句子一长就装不下。于是注意力登场：解码器每生成一个词，都能直接回看原句的所有位置。</p>
+        <p>二零一七年，Transformer 干脆把循环完全扔掉，只用注意力和矩阵乘法，既看得远又算得快，成了今天大模型的地基。</p>
+        <p>注意力机制做什么？把它想成一次检索：手里有一个查询，去和每个键比相似度，再按相似度把对应的值加权求和。</p>
+        <p>先算查询和每个键的点积，除以维度的平方根，再过 Softmax 得到一组权重；权重乘上对应的值再加起来，就是这一步的输出。</p>
+        <p>比如翻译时生成「学习」这个词，它和原句里的「学习」打分最高，注意力权重就集中过去；需要谁的信息，就多取谁的值。</p>
+        <p>如果查询、键、值都来自同一句话，就叫自注意力：每个词都直接和句子里所有词算一次相似度。</p>
+        <p>它最大的好处是路径短：任意两个词之间一步直达，不用像循环网络那样隔着很多步传递，长距离依赖自然好学。</p>
+        <p>而且整张相似度矩阵可以一次矩阵乘法并行算完，不再有前后依赖；计算变快，代价是显存：序列长度 n 会带来 n 乘 n 的注意力矩阵。</p>
+        <p>一个注意力头只能学一种相似度，于是 Transformer 用多头注意力。</p>
+        <p>把查询、键、值分别做多组不同的线性投影，每组独立算一次注意力，就像让不同的头各自盯一种关系：语法、指代、位置搭配。</p>
+        <p>各个头的结果拼起来，再过一个线性层融合；一个头看局部，一个头看远处，一个头管主谓关系，多头让模型同时看清多种关系。</p>
+        <p>但自注意力有个盲区：它把输入当成一个集合，打乱词的顺序，结果只是跟着打乱，模型本身并不知道谁先谁后。</p>
+        <p>所以要加位置编码：给每个位置算一个向量，和词向量相加。经典做法是不同频率的正弦和余弦函数，也有可学习的位置向量。</p>
+        <p>这样每个词既有内容信息，又带上自己在句子里的位置；注意力看关系，位置编码补上顺序。</p>
+        <p>这些部件拼成一个 Transformer 块：先是一层多头自注意力，再加残差连接和层归一化。</p>
+        <p>接着是一个前馈网络：两层线性变换，中间夹激活函数，对每个位置单独处理，同样带残差和层归一化。</p>
+        <p>注意这里的归一化是层归一化：对单个样本的特征做归一化，不像批归一化依赖整批；块一层层堆叠，每层的输出都是等宽的向量序列。</p>
+        <p>Transformer 最初的形态是编码器加解码器，每个部分都是若干个这样的块。</p>
+        <p>编码器用双向的自注意力，把整句编码成一组向量；解码器用带掩码的自注意力，每个位置只能看自己和前面的词。</p>
+        <p>解码器还会做交叉注意力：用自己的查询，去查编码器的键和值；掩码保证训练时不会偷看未来的词，生成才能一个词一个词往外吐。</p>
+        <p>和循环网络比，自注意力的每一步都不依赖上一步：所有位置同时算，矩阵乘法把显卡吃满，训练速度数量级提升。</p>
+        <p>任意两个词的距离都是一步，长依赖不再难学；循环网络要顺序传递，卷积网络要堆很多层才能覆盖长序列。</p>
+        <p>代价是注意力的计算和显存随长度的平方增长，序列一长就吃紧；Swin 这类工作把图像切成小块，只在局部窗口里做注意力，省下大量开销。</p>
+        <p>Transformer 已经分出几个家族。只用编码器的是 BERT：随机遮住一部分词，让模型做双向的完形填空。</p>
+        <p>只用解码器的是 GPT：只预测下一个词，自回归地生成文本，再一路放大到今天的对话模型。</p>
+        <p>编码器和解码器都用的是 T5 一类；在视觉里，ViT 把图片切成小块当词；Swin 再用分层窗口，把注意力的开销压回来。</p>
+        <p>回头看注意力到底像什么：它维护了一套可查询的存储，查询是当前需求，键是索引，值是内容，很像显存里的一场检索。</p>
+        <p>同一个架构，换数据和任务就能通用：翻译、摘要、问答、代码生成，再到图像和语音的多模态模型，骨干网络都换成了 Transformer。</p>
+        <p>所以这一集的结论是：把循环换成注意力，换来的是并行、长程和可扩展；模型越大、数据越多，效果越好，大模型时代就此展开。</p>
+        <p>这一集：注意力用查询和键算权重，加权求和值；自注意力让每个词一步看到全句，多头并行捕捉多种关系，位置编码补回顺序。</p>
+        <p>Transformer 块是自注意力、前馈网络、残差、层归一化的堆叠；编码器双向看，解码器靠掩码自回归生成，再用交叉注意力对齐编码器。</p>
+        <p>它用 n 平方的显存代价换来并行和长程；下一集看语言模型和大模型：从词向量、ELMo、BERT 到 GPT，怎么预训练和生成。</p>
+      </details>
+    </figure>
+
+    <p>前两集讲的循环网络必须一步一步往下传：串行排队、长依赖越传越淡；机器翻译里编码器把整句压成<strong>一个固定向量</strong>，句子一长就装不下。注意力让解码器每生成一个词，都能直接回看原句所有位置；二零一七年的 <strong>Transformer</strong> 干脆扔掉循环，只用注意力与矩阵乘法，既看得远又算得快。</p>
+
+    <h2 id="attention">1. 注意力：一次可微的检索</h2>
+
+    <p>把注意力想成一次检索：手里有一个<strong>查询</strong> $Q$，去和每个<strong>键</strong> $K$ 比相似度，按相似度把对应的<strong>值</strong> $V$ 加权求和。先算点积，除以维度的平方根，再过 Softmax 得到权重：</p>
+
+    <p>$$w_i=\frac{\exp(q\cdot k_i/\sqrt{d_k})}{\sum_j\exp(q\cdot k_j/\sqrt{d_k})},\qquad o=\sum_i w_i v_i. $$</p>
+
+    <p>写成矩阵形式就是<strong>缩放点积注意力</strong>：</p>
+
+    <p>$$\mathrm{Attention}(Q,K,V)=\mathrm{softmax}\left(\frac{QK^{\top}}{\sqrt{d_k}}\right)V. $$</p>
+
+    <p>例如翻译时生成「学习」这个词，它和原句里的「学习」打分最高（权重 0.75），注意力权重就集中过去；需要谁的信息，就多取谁的值。权重非负、加起来等于 1，整个过程可微，能端到端训练。</p>
+
+    <h2 id="self">2. 自注意力：每个词看全句</h2>
+
+    <p>如果 $Q,K,V$ 都来自同一句话，就叫<strong>自注意力</strong>：每个词都直接和句子里所有词算一次相似度。它最大的好处是<strong>路径短</strong>：任意两个词一步直达，路径长度恒为 1，长距离依赖自然好学；而循环网络要传 $t$ 步才能看到之前第 $t$ 步的信息。</p>
+
+    <p>而且整张相似度矩阵可以一次矩阵乘法并行算完，不再有前后依赖。代价是显存：序列长度 $n$ 会带来 $n\times n$ 的注意力矩阵，计算和显存随 $n^2$ 增长。</p>
+
+    <h2 id="multi">3. 多头注意力</h2>
+
+    <p>一个注意力头只能学一种相似度。Transformer 把 $Q,K,V$ 分别做多组不同的线性投影，每组独立算一次注意力，就像让不同的头各自盯一种关系：语法、指代、位置搭配。各头结果拼起来再过线性层融合：</p>
+
+    <p>$$\mathrm{MultiHead}(Q,K,V)=\mathrm{Concat}(\mathrm{head}_1,\dots,\mathrm{head}_h)\,W^O. $$</p>
+
+    <p>一个头看局部，一个头看远处，一个头管主谓关系——多头让模型同时看清多种关系。</p>
+
+    <h2 id="pos">4. 位置编码：把顺序加回来</h2>
+
+    <p>自注意力把输入当成集合：打乱词的顺序，输出只是跟着打乱，模型本身并不知道谁先谁后。所以要加<strong>位置编码</strong>：给每个位置算一个向量，和词向量相加：</p>
+
+    <p>$$x_i\leftarrow x_i+\mathrm{PE}(i). $$</p>
+
+    <p>经典做法是不同频率的正弦、余弦函数；也可以使用可学习的位置向量（如 BERT）。这样每个词既有内容信息，又带上自己在句子里的位置：注意力看关系，位置编码补顺序。</p>
+
+    <h2 id="block">5. Transformer 块：注意力 + 前馈</h2>
+
+    <p>这些部件拼成一个块：<strong>多头自注意力 → 残差 + 层归一化 → 前馈网络 → 残差 + 层归一化</strong>。</p>
+
+    <ul>
+      <li><strong>前馈网络 FFN</strong>：两层线性变换，中间夹激活函数，对每个位置独立处理。</li>
+      <li><strong>层归一化 LayerNorm</strong>：对单个样本的特征做归一化（不是按整批），不像批归一化那样依赖 batch。</li>
+      <li><strong>残差连接</strong>：每个子层外都有 shortcut，输出 $x+\mathrm{Sublayer}(x)$，深层更稳。</li>
+    </ul>
+
+    <p>块一层层堆叠，每层的输出都是等宽的向量序列。</p>
+
+    <h2 id="encdec">6. 编码器与解码器</h2>
+
+    <p>Transformer 最初的形态是<strong>编码器 + 解码器</strong>，每部分都是若干个块。<strong>编码器</strong>用双向自注意力，把整句编码成一组上下文向量；<strong>解码器</strong>用带<strong>掩码</strong>的自注意力，每个位置只能看自己及之前的词——保证训练时不偷看未来，生成才能自回归地一个词一个词往外吐。解码器还会做<strong>交叉注意力</strong>：$Q$ 来自解码器，$K$ 与 $V$ 来自编码器输出。</p>
+
+    <h2 id="parallel">7. 为什么能赢：并行与长程</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>模型</th><th>计算方式</th><th>任意两位置的路径</th></tr></thead>
+        <tbody>
+          <tr><td>RNN</td><td>按时间顺序传递，无法并行</td><td>距离越远路径越长</td></tr>
+          <tr><td>CNN</td><td>可并行，但要堆很多层才能覆盖长序列</td><td>随层数/卷积核增大</td></tr>
+          <tr><td>自注意力</td><td>所有位置同时算，矩阵乘法吃满显卡</td><td>恒为 1 步</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>代价是注意力矩阵 $n\times n$ 随长度平方增长，序列一长就吃紧；<strong>Swin</strong> 把图像切成小块，只在局部窗口里做注意力，并在层间交替划分以交换信息，省下大量开销。</p>
+
+    <h2 id="family">8. Transformer 家族</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>家族</th><th>结构</th><th>训练目标</th></tr></thead>
+        <tbody>
+          <tr><td><strong>BERT</strong></td><td>只用编码器</td><td>遮住一部分词，做双向完形填空（MLM）</td></tr>
+          <tr><td><strong>GPT</strong></td><td>只用解码器</td><td>预测下一个词，自回归生成</td></tr>
+          <tr><td><strong>T5</strong></td><td>编码器 + 解码器</td><td>翻译、摘要等序列到序列</td></tr>
+          <tr><td><strong>ViT / Swin</strong></td><td>把注意力搬到图像</td><td>图片切块当词；分层局部窗口</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>同一个块，换掩码和训练目标，就能做理解或生成：注意力矩阵让所有位置彼此可见，掩码决定谁能看谁。</p>
+
+    <h2 id="app">9. 用起来：从检索到大模型地基</h2>
+
+    <p>回头看注意力到底像什么：它维护了一套可查询的<strong>存储</strong>——$Q$ 是查询，$K$ 是索引，$V$ 是内容，像在显存里做检索。同一个架构，换数据和任务就能通用：翻译、摘要、问答、代码生成，再到图像和语音的多模态模型，骨干网络都换成了 Transformer。把循环换成注意力，换来的是并行、长程和可扩展；模型越大、数据越多效果越好，大模型时代就此展开。</p>
+
+    <h2 id="summary">10. 小结</h2>
+
+    <p>这一集：注意力用查询和键算权重，加权求和值；自注意力让每个词一步看到全句，多头并行捕捉多种关系，位置编码补回顺序。Transformer 块是自注意力、前馈网络、残差、层归一化的堆叠；编码器双向看，解码器靠掩码自回归生成，再用交叉注意力对齐编码器。它用 $n^2$ 的显存代价换来并行和长程；下一集看语言模型和大模型：从词向量、ELMo、BERT 到 GPT，怎么预训练和生成。</p>
+</main>
